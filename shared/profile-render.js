@@ -75,6 +75,7 @@ ${FONT_LINKS}
   h1 { font-size:clamp(30px, 6vw, 48px); line-height:1.04; margin:0; }
   .handle { margin:6px 0 0; color:var(--mute); }
   .bio { margin:12px 0 0; max-width:56ch; font-size:17px; }
+  .acts { display:flex; gap:8px; flex-wrap:wrap; }
   .counts { display:flex; gap:22px; margin:18px 0 0; font-size:15px; }
   .counts b { font-weight:700; }
   #follow { min-width:110px; }
@@ -115,7 +116,10 @@ ${FONT_LINKS}
       ${user.bio ? `<p class="bio">${esc(user.bio)}</p>` : ''}
       <p class="counts"><span><b id="c-items">${counts.items}</b> saved</span><span><b id="c-followers">${counts.followers}</b> follower${counts.followers === 1 ? '' : 's'}</span><span><b>${counts.following}</b> following</span></p>
     </div>
-    <a class="btn" id="follow" href="/app/#follow=${esc(user.handle)}">Follow</a>
+    <div class="acts">
+      <a class="btn" id="follow" href="/app/#follow=${esc(user.handle)}">Follow</a>
+      <a class="btn" id="post-x" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?${esc(new URLSearchParams({ text: `What ${name} has been watching and listening to:`, url: `${origin}/u/${user.handle}` }).toString())}">Post on X</a>
+    </div>
   </div>
   <nav class="tabs"><a href="?" class="${sort === 'recent' ? 'on' : ''}">Recent</a><a href="?sort=top" class="${sort === 'top' ? 'on' : ''}">Top rated</a></nav>
   <main>
@@ -132,7 +136,12 @@ ${rows || `<p class="empty">${esc(name)} hasn't saved anything yet.</p>`}
     function paint() { btn.textContent = on ? 'Following' : 'Follow'; btn.classList.toggle('on', on); }
     fetch('/api/follow/' + handle, { headers: H }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
       if (!d) return;
-      if (d.self) { btn.textContent = 'Edit profile'; btn.href = '/app/#account'; return; }
+      if (d.self) {
+        btn.textContent = 'Edit profile'; btn.href = '/app/#account';
+        var x = document.getElementById('post-x');
+        x.href = 'https://twitter.com/intent/tweet?' + new URLSearchParams({ text: "What I've been watching and listening to:", url: location.origin + '/u/' + handle });
+        return;
+      }
       on = d.following; paint();
       btn.addEventListener('click', function (e) {
         e.preventDefault();

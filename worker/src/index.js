@@ -353,6 +353,18 @@ async function handle(request, env) {
         return out;
       }
 
+      // Cover images for the "My week" picture: the app draws them on a canvas, which needs CORS.
+      // Only image hosts the app shows covers from; cached at the edge.
+      if (path === '/img' && request.method === 'GET') {
+        let src; try { src = new URL(url.searchParams.get('u') || ''); } catch { return new Response('Bad image', { status: 400 }); }
+        const okHost = /^(i\d?\.ytimg\.com|img\.youtube\.com|is\d+(-ssl)?\.mzstatic\.com|i\.scdn\.co|image-cdn-[a-z0-9-]+\.spotifycdn\.com)$/.test(src.hostname);
+        if (src.protocol !== 'https:' || !okHost) return new Response('Host not allowed', { status: 403 });
+        const res = await fetch(src.toString(), { cf: { cacheTtl: 86400, cacheEverything: true } }).catch(() => null);
+        const type = res?.headers.get('content-type') || '';
+        if (!res?.ok || !/^image\//.test(type)) return new Response('Not found', { status: 404 });
+        return new Response(res.body, { headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*' } });
+      }
+
       // Static pages that don't need the database (the landing page only needs it when sharing is on)
       if (path === '/terms' || path === '/terms/') return html(renderTerms(url.origin), 200, { 'Cache-Control': 'public, max-age=3600' });
       if (path === '/privacy' || path === '/privacy/') return html(renderPrivacy(url.origin), 200, { 'Cache-Control': 'public, max-age=3600' });

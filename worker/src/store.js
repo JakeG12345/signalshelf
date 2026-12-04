@@ -103,7 +103,7 @@ export const CLOUD_SCHEMA_SQL = [
 // The schema changes on every fresh Worker start used to run all of this DDL, which made requests fail whenever
 // D1 hiccuped. Now it runs once per schema version: a normal start does one small read of schema_meta.
 // Bump MIGRATIONS when you add a migration below; changes to CLOUD_SCHEMA_SQL bump the tag automatically.
-const MIGRATIONS = 4;
+const MIGRATIONS = 5;
 const SCHEMA_TAG = (() => {
   let h = 5381;
   for (const ch of JSON.stringify(CLOUD_SCHEMA_SQL) + MIGRATIONS) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0;
@@ -176,6 +176,14 @@ async function migrate(db) {
         ]);
       }
       await db.prepare('DROP TABLE IF EXISTS transcript_jobs').run(); // replaced by stt_jobs
+      // Sharing came back as opt-in (Dec 2026): everyone who signed up while shelves were private stays private.
+      // Runs once, so people who turn their profile on later are never switched back.
+      if (!(await db.prepare("SELECT 1 FROM schema_meta WHERE key = 'sharing_opt_in'").first())) {
+        await db.batch([
+          db.prepare('UPDATE users SET is_private = 1'),
+          db.prepare("INSERT INTO schema_meta (key, value) VALUES ('sharing_opt_in', '1')")
+        ]);
+      }
   }
 }
 

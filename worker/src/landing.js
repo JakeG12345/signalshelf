@@ -231,7 +231,7 @@ export function renderPrivacy(origin) {
 <li>A scrambled form of your network address, used only to limit abuse.</li>
 </ul>
 <h2>What others can see</h2>
-<p>Your shelf is private. Nothing you save, rate or write is shown to anyone else. If we add sharing later, it will be something you turn on, and notes and transcripts will stay private.</p>
+<p>Your shelf is private unless you turn on Public profile in Account. Then your profile shows what you saved, your ratings, tags and takeaways, and you may appear on the People page and home page. Your notes, Claude notes and transcripts are never shown to anyone else. Turn it off any time and your profile disappears.</p>
 <h2>Google sign-in</h2>
 <p>If you continue with Google we receive your name, email address and Google account ID. We store the account ID and your name. We do not store your email address.</p>
 <h2>YouTube</h2>

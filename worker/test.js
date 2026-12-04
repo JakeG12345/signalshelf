@@ -119,8 +119,15 @@ try {
     assert.equal((await j('/api/me', { method: 'PUT', headers: as(A), body: JSON.stringify({ handle: '@Ryan_Builds' }) })).body.user.handle, 'ryan_builds');
     assert.equal((await j('/api/me', { method: 'PUT', headers: as(B), body: JSON.stringify({ handle: 'RYAN_BUILDS' }) })).status, 409);
   });
-  await t('public profiles: everyone with a username, notes/transcripts never shown, private hides', async () => {
+  await t('profiles are private until the user turns Public profile on', async () => {
+    assert.equal((await j('/api/me', { headers: as(A) })).body.is_private, true, 'new shelves start private');
+    assert.equal((await fetch(base + '/u/ryan_builds')).status, 404);
+    assert.ok(!(await (await fetch(base + '/people')).text()).includes('ryan_builds'));
+    assert.equal((await j('/api/me', { method: 'PUT', headers: as(A), body: JSON.stringify({ is_private: false }) })).body.user.is_private, false);
+  });
+  await t('public profiles: notes/transcripts never shown, private hides, Post on X', async () => {
     const page = await (await fetch(base + '/u/ryan_builds')).text();
+    assert.ok(page.includes('twitter.com/intent/tweet?') && page.includes(encodeURIComponent(base + '/u/ryan_builds')), 'Post on X button');
     assert.ok(page.includes('@ryan_builds') && page.includes('niche down') && page.includes('AI agency to $30k/mo'));
     assert.ok(!page.includes('A-SECRET') && !page.includes('dentists'));
     const data = (await j('/u/ryan_builds/shelf.json')).body;
@@ -261,7 +268,7 @@ try {
     await t('landing features the most must-watch video and podcast, public shelves only', async () => {
       const mk = async (n, handle) => {
         const k = (await j('/api/auth/anon', { method: 'POST', headers: ip(70 + n) })).body.key;
-        await j('/api/me', { method: 'PUT', headers: as(k), body: JSON.stringify({ handle }) });
+        await j('/api/me', { method: 'PUT', headers: as(k), body: JSON.stringify({ handle, is_private: false }) });
         return k;
       };
       const save = async (k, id, title, rating, notes = '') => {
@@ -358,7 +365,7 @@ try {
   const gbase = `http://127.0.0.1:${GPORT}`;
   const gpersist = fs.mkdtempSync(path.join(os.tmpdir(), 'ss-d1g-'));
   const wg = spawn('npx', ['wrangler', 'dev', '--local', '--port', String(GPORT), '--ip', '127.0.0.1', '--persist-to', gpersist,
-    '--var', 'GOOGLE_CLIENT_ID:test-client', '--var', 'GOOGLE_CLIENT_SECRET:test-secret',
+    '--var', 'GOOGLE_CLIENT_ID:test-client', '--var', 'GOOGLE_CLIENT_SECRET:test-secret', '--var', 'SOCIAL_ENABLED:false',
     '--var', `GOOGLE_TOKEN_URL:http://127.0.0.1:${mock.address().port}/token`,
     '--var', `SPOTIFY_ORIGIN:http://127.0.0.1:${mock.address().port}`, '--var', 'DEEPGRAM_API_KEY:dg-test', '--var', `DEEPGRAM_URL:http://127.0.0.1:${mock.address().port}`,
     '--var', `GOOGLE_API_URL:http://127.0.0.1:${mock.address().port}`, '--var', `ITUNES_URL:http://127.0.0.1:${mock.address().port}`, '--show-interactive-dev-session=false'],

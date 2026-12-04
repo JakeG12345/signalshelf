@@ -48,6 +48,9 @@
 
   /* Add bar: the one loud control on the page */
   .addbar { margin-bottom:6px; }
+  .statsrow { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  .statsrow .stats { margin:0; }
+  #week .weekimg { width:100%; max-width:440px; display:block; margin:10px auto; border:1px solid var(--line); border-radius:6px; background:var(--well); aspect-ratio:4/5; }
   .addhint { margin:0 0 14px; font-size:13px; color:var(--mute); }
   .addbar .addwrap { flex:1; min-width:260px; position:relative; display:flex; }
   .addbar input { flex:1; min-width:0; border-color:var(--ink); padding:12px 14px; }
@@ -237,7 +240,7 @@
       <button id="btn-shelf" hidden>Public Shelf</button>
     </div>
   </header>
-  <div class="stats" id="stats">Loading…</div>
+  <div class="statsrow"><div class="stats" id="stats">Loading…</div><button type="button" class="copy" id="btn-week">Share my week</button></div>
 
   <form class="row addbar" id="addform">
     <div class="addwrap"><input id="addurl" type="text" placeholder="Paste a link or search for a podcast" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" />
@@ -382,11 +385,11 @@
           <input id="p-name" placeholder="Name" maxlength="60" autocomplete="name">
           <input id="p-bio" placeholder="One line about you" maxlength="160">
         </div>
-        <label class="switchrow" id="p-privrow"><input type="checkbox" id="p-private"> Private profile</label>
+        <label class="switchrow" id="p-privrow"><input type="checkbox" id="p-public"> Public profile</label>
         <p class="meta" style="margin:8px 0 10px" id="p-note">Notes and transcripts are always private.</p>
         <div class="row" style="justify-content:space-between">
           <button class="primary" type="submit">Save</button>
-          <span><span id="a-viewwrap"><a href="#" id="a-viewprofile">View profile</a> · </span><a href="#" id="a-logout">Log out</a></span>
+          <span><span id="a-viewwrap"><a href="#" id="a-viewprofile">View profile</a> · <a href="#" id="a-postx" target="_blank" rel="noopener">Post on X</a> · </span><a href="#" id="a-logout">Log out</a></span>
         </div>
       </form>
     </div>
@@ -442,6 +445,21 @@
 
     <label class="lbl">Your data</label>
     <p><a href="#" id="c-export-md">Export transcripts (Markdown, for Claude or any AI)</a><br><a href="#" id="c-export">Download all data (JSON)</a> · <a href="#" id="c-delete" style="color:var(--red)">Delete my shelf</a></p>
+  </div>
+</div>
+
+<!-- Share my week: a picture of the last 7 days to post on X -->
+<div id="week" class="modal" role="dialog" aria-modal="true">
+  <div class="mc" style="max-width:560px">
+    <div class="mhead"><h2 style="margin:0;flex:1">My week</h2><button class="x" data-close>×</button></div>
+    <p class="meta" id="w-sub" style="margin:0">What you saved in the last 7 days.</p>
+    <img class="weekimg" id="w-img" alt="Your week on Signal Shelf">
+    <div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap">
+      <button class="primary" type="button" id="w-share" hidden>Share</button>
+      <a class="hbtn" id="w-download" download="my-week-signal-shelf.png" href="#">Download image</a>
+      <a class="hbtn" id="w-x" target="_blank" rel="noopener" href="#">Post on X</a>
+    </div>
+    <p class="meta" style="text-align:center;margin-top:10px" id="w-hint">On X, attach the image you downloaded.</p>
   </div>
 </div>
 
@@ -1115,10 +1133,12 @@ function openAccount(focusLogin = false) {
   $('#su-handle').value = u.handle || '';
   $('#p-name').value = u.display_name || '';
   $('#p-bio').value = u.bio || '';
-  $('#p-private').checked = !!u.is_private;
+  $('#p-public').checked = !u.is_private;
   const social = !!META.capabilities?.social;
-  $('#p-social').hidden = $('#p-privrow').hidden = $('#a-viewwrap').hidden = !social;
-  $('#p-note').textContent = social ? 'Notes and transcripts are always private.' : 'Your shelf is private. Only you can see it.';
+  $('#p-social').hidden = $('#p-privrow').hidden = !social;
+  $('#a-viewwrap').hidden = !social || !!u.is_private || !u.handle;
+  if (u.handle) $('#a-postx').href = 'https://twitter.com/intent/tweet?' + new URLSearchParams({ text: "What I've been watching and listening to:", url: `${location.origin}/u/${u.handle}` });
+  $('#p-note').textContent = social ? 'Public shows what you save, your ratings, tags and takeaways. Notes and transcripts are always private.' : 'Your shelf is private. Only you can see it.';
   $('#a-who').textContent = hasAccount ? '' : 'Keep your shelf and use it anywhere.';
   $('#a-who').hidden = hasAccount;
   $('#connect').classList.add('open'); document.body.style.overflow = 'hidden';
@@ -1492,11 +1512,127 @@ $('#i-save').addEventListener('click', async () => {
   renderCandidates(); updateImportCount();
 });
 
+// ---------- Share my week: a 1080x1350 picture of the last 7 days ----------
+const WEEK = { blob: null, url: '' };
+const loadImg = src => new Promise(res => {
+  if (!src) return res(null);
+  const img = new Image(); img.crossOrigin = 'anonymous';
+  img.onload = () => res(img); img.onerror = () => res(null);
+  img.src = '/img?u=' + encodeURIComponent(src);
+});
+function wrapLines(ctx, text, maxW, maxLines) {
+  const words = String(text || '').split(/\s+/); const lines = []; let line = '';
+  for (const w of words) {
+    const t = line ? line + ' ' + w : w;
+    if (ctx.measureText(t).width <= maxW) { line = t; continue; }
+    if (line) lines.push(line); line = w;
+    if (lines.length === maxLines) break;
+  }
+  if (lines.length < maxLines && line) lines.push(line);
+  if (lines.length === maxLines && words.join(' ') !== lines.join(' ')) {
+    let last = lines[maxLines - 1];
+    while (last && ctx.measureText(last + '…').width > maxW) last = last.slice(0, -1);
+    lines[maxLines - 1] = last.replace(/[\s,.;:]+$/, '') + '…';
+  }
+  return lines;
+}
+function drawBars(ctx, x, y, n, h = 44) { // five ascending signal bars, bottom-aligned at y
+  const w = 11, gap = 6;
+  for (let i = 1; i <= 5; i++) {
+    const bh = h * (0.28 + 0.18 * (i - 1));
+    ctx.fillStyle = i <= n ? '#2740FF' : '#C3C7BE';
+    ctx.beginPath(); ctx.roundRect(x + (i - 1) * (w + gap), y - bh, w, bh, 2); ctx.fill();
+  }
+}
+async function weekItems() {
+  const since = Date.now() - 7 * 86400000;
+  const all = await api('/api/entries?sort=recent&limit=200');
+  const when = d => Date.parse(String(d || '').replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(d || '') ? '' : 'Z'));
+  return all.filter(e => when(e.watched_at) >= since);
+}
+async function renderWeek(items) {
+  await document.fonts?.ready;
+  const W = 1080, H = 1350, P = 72;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#E6E8E2'; ctx.fillRect(0, 0, W, H);
+  // Header: logo, title, counts
+  for (let i = 0; i < 5; i++) { ctx.fillStyle = '#2740FF'; ctx.beginPath(); ctx.roundRect(P + i * 14, P + 34 - (10 + i * 6), 10, 10 + i * 6, 2); ctx.fill(); }
+  ctx.fillStyle = '#15171A'; ctx.font = '800 30px Archivo, Helvetica, Arial, sans-serif'; ctx.fillText('Signal Shelf', P + 84, P + 33);
+  const end = new Date(), start = new Date(Date.now() - 6 * 86400000);
+  const fmt = d => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  ctx.font = '500 26px Archivo, Helvetica, Arial, sans-serif'; ctx.fillStyle = '#5F645F'; ctx.textAlign = 'right';
+  ctx.fillText(`${fmt(start)} to ${fmt(end)}`, W - P, P + 33); ctx.textAlign = 'left';
+  ctx.fillStyle = '#15171A'; ctx.font = '900 104px Archivo, Helvetica, Arial, sans-serif';
+  ctx.fillText('My week', P, P + 170);
+  const vids = items.filter(i => i.source === 'youtube').length, pods = items.filter(i => i.source === 'apple_podcasts').length;
+  const parts = [`${items.length} saved`, vids && `${vids} video${vids === 1 ? '' : 's'}`, pods && `${pods} episode${pods === 1 ? '' : 's'}`].filter(Boolean);
+  ctx.font = '500 32px Archivo, Helvetica, Arial, sans-serif'; ctx.fillStyle = '#5F645F'; ctx.fillText(parts.join(' · '), P, P + 222);
+  ctx.fillStyle = '#15171A'; ctx.fillRect(P, P + 258, W - 2 * P, 5);
+  // Best first: rating, then most recent
+  const top = [...items].sort((a, b) => (b.signal_rating || 0) - (a.signal_rating || 0)).slice(0, 5);
+  const imgs = await Promise.all(top.map(it => loadImg(safeUrl(it.thumbnail) || ytThumb(it))));
+  let y = P + 300; const rowH = 148;
+  top.forEach((it, i) => {
+    const pod = it.source === 'apple_podcasts';
+    const tw = pod ? 124 : 220, th = 124;
+    ctx.save(); ctx.beginPath(); ctx.roundRect(P, y, tw, th, 8); ctx.clip();
+    ctx.fillStyle = '#D8DBD3'; ctx.fillRect(P, y, tw, th);
+    const img = imgs[i];
+    if (img) { const r = Math.max(tw / img.width, th / img.height); const iw = img.width * r, ih = img.height * r; ctx.drawImage(img, P + (tw - iw) / 2, y + (th - ih) / 2, iw, ih); }
+    ctx.restore();
+    const tx = P + (pod ? 124 : 220) + 28, barsW = 5 * 17 + 6, maxW = W - P - tx - barsW - 24;
+    ctx.fillStyle = '#15171A'; ctx.font = '700 32px Archivo, Helvetica, Arial, sans-serif';
+    const lines = wrapLines(ctx, it.title, maxW, 2);
+    lines.forEach((l, k) => ctx.fillText(l, tx, y + 36 + k * 38));
+    ctx.fillStyle = '#5F645F'; ctx.font = '500 24px Archivo, Helvetica, Arial, sans-serif';
+    ctx.fillText(wrapLines(ctx, it.creator || '', maxW, 1)[0] || '', tx, y + 36 + lines.length * 38 + 4);
+    if (it.signal_rating) drawBars(ctx, W - P - barsW, y + 62, it.signal_rating, 48);
+    y += rowH;
+  });
+  if (!top.length) { ctx.fillStyle = '#5F645F'; ctx.font = '500 34px Archivo, Helvetica, Arial, sans-serif'; ctx.fillText('Nothing saved this week yet.', P, y + 40); }
+  if (items.length > top.length) { ctx.fillStyle = '#5F645F'; ctx.font = '500 26px Archivo, Helvetica, Arial, sans-serif'; ctx.fillText(`+ ${items.length - top.length} more`, P, y + 10); }
+  // Footer: where to find it
+  const u = META.user || {};
+  const link = (META.capabilities?.social && u.handle && !u.is_private ? `${location.host}/u/${u.handle}` : location.host);
+  ctx.fillStyle = '#15171A'; ctx.fillRect(P, H - P - 64, W - 2 * P, 2);
+  ctx.font = '700 28px Archivo, Helvetica, Arial, sans-serif'; ctx.fillText(link, P, H - P - 14);
+  return new Promise(res => c.toBlob(res, 'image/png'));
+}
+function weekPost(items) {
+  const u = META.user || {};
+  const link = META.capabilities?.social && u.handle && !u.is_private ? `${location.origin}/u/${u.handle}` : location.origin;
+  const top = [...items].sort((a, b) => (b.signal_rating || 0) - (a.signal_rating || 0)).slice(0, 3);
+  const lines = top.map(it => `- ${it.title.length > 70 ? it.title.slice(0, 67) + '...' : it.title}${it.signal_rating ? ` (${LABELS[it.signal_rating].toLowerCase()})` : ''}`);
+  return { text: `my week on signal shelf: ${items.length} saved${lines.length ? '\n\nbest:\n' + lines.join('\n') : ''}\n\n`, url: link };
+}
+async function openWeek() {
+  $('#week').classList.add('open'); document.body.style.overflow = 'hidden';
+  $('#w-img').removeAttribute('src'); $('#w-sub').textContent = 'Making your picture…';
+  try {
+    const items = await weekItems();
+    WEEK.blob = await renderWeek(items);
+    if (WEEK.url) URL.revokeObjectURL(WEEK.url);
+    WEEK.url = URL.createObjectURL(WEEK.blob);
+    $('#w-img').src = WEEK.url; $('#w-download').href = WEEK.url;
+    $('#w-sub').textContent = items.length ? `${items.length} saved in the last 7 days.` : 'Nothing saved in the last 7 days yet.';
+    const post = weekPost(items);
+    $('#w-x').href = 'https://twitter.com/intent/tweet?' + new URLSearchParams(post);
+    const file = new File([WEEK.blob], 'my-week-signal-shelf.png', { type: 'image/png' });
+    const canShare = !!navigator.canShare?.({ files: [file] });
+    $('#w-share').hidden = !canShare;
+    $('#w-hint').textContent = canShare ? 'Share opens your share sheet with the picture, so you can post it straight to X.' : 'On X, attach the image you downloaded.';
+    WEEK.share = () => navigator.share({ files: [file], text: post.text + post.url }).catch(() => {});
+  } catch (err) { $('#w-sub').textContent = err.message; }
+}
+$('#btn-week').addEventListener('click', openWeek);
+$('#w-share').addEventListener('click', () => WEEK.share?.());
+
 // ---------- Profiles, People, Following ----------
 $('#a-viewprofile').addEventListener('click', e => { e.preventDefault(); if (META.user?.handle) location.href = `/u/${META.user.handle}`; });
 $('#profileform').addEventListener('submit', async e => {
   e.preventDefault();
-  const patch = META.capabilities?.social ? { display_name: $('#p-name').value, bio: $('#p-bio').value, is_private: $('#p-private').checked } : {};
+  const patch = META.capabilities?.social ? { display_name: $('#p-name').value, bio: $('#p-bio').value, is_private: !$('#p-public').checked } : {};
   const handle = $('#p-handle').value.trim().replace(/^@/, '').toLowerCase();
   if (handle && handle !== META.user.handle) patch.handle = handle;
   const before = { ...META.user };

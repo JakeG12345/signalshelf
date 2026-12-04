@@ -50,7 +50,8 @@ export async function createAnonymousUser(db, request, limits) {
   const key = `ss_${randomString(32)}`;
   const id = `u_${randomString(14)}`;
   const now = new Date().toISOString();
-  await db.prepare('INSERT INTO users (id, key_hash, created_at, last_seen_at, created_ip_hash) VALUES (?, ?, ?, ?, ?)')
+  // Every shelf starts private; a public profile is something the user turns on
+  await db.prepare('INSERT INTO users (id, key_hash, created_at, last_seen_at, created_ip_hash, is_private) VALUES (?, ?, ?, ?, ?, 1)')
     .bind(id, await sha256Hex(key), now, now, ipHash).run();
   return { key, user: { id, handle: null, display_name: null, created_at: now } };
 }
@@ -380,7 +381,7 @@ export async function googleCallback(db, request, env, origin, params) {
   }
   const id = `u_${randomString(14)}`;
   const now = new Date().toISOString();
-  await db.prepare('INSERT INTO users (id, key_hash, handle, display_name, created_at, last_seen_at, google_sub) VALUES (?, ?, ?, ?, ?, ?, ?)')
+  await db.prepare('INSERT INTO users (id, key_hash, handle, display_name, created_at, last_seen_at, google_sub, is_private) VALUES (?, ?, ?, ?, ?, ?, ?, 1)')
     .bind(id, await sha256Hex(`ss_${randomString(32)}`), await autoHandle(db, c), name, now, now, sub).run();
   return { key: await newSession(db, id), userId: id, kind: 'new' };
 }

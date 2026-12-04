@@ -26,7 +26,7 @@ Owner: Ryan (GitHub JakeG12345). Built as day 1 of a "launch a product every day
 
 ```bash
 npm ci && npm test                         # 33 checks: shared logic, importers, local server, stdio MCP
-cd worker && npm ci && npm test            # 34 checks (9 MCP tools): multi-user Worker under wrangler dev + remote MCP + Google sign-in, YouTube likes and podcast search (local mock)
+cd worker && npm ci && npm test            # 35 checks (9 MCP tools): multi-user Worker under wrangler dev + remote MCP + Google sign-in, YouTube likes and podcast search (local mock)
 cd worker && npm run dev                   # local cloud dev server
 ```
 
@@ -36,7 +36,7 @@ Check a deploy: `curl -s https://api.github.com/repos/JakeG12345/signalshelf/act
 
 ## Rules that matter
 
-- **Sharing is off** (`SOCIAL_ENABLED` empty in `wrangler.toml`): no public profiles, `/people`, `/u/*`, follows, Following feed or landing picks; all return 404 or are hidden, and `capabilities.social` is false so the app hides them. Ryan wants it back only if there's interest; flip `SOCIAL_ENABLED = "true"`. The main test instance runs with it on, the Google instance with it off.
+- **Sharing is on, opt-in** (`SOCIAL_ENABLED = "true"`): profiles, `/people`, follows, Following feed and landing picks work, but every shelf starts private (`is_private = 1` on every insert; a one-time migration made all earlier users private, guarded by `schema_meta.sharing_opt_in`). Users turn on "Public profile" in Account. Profiles and Account have "Post on X" (tweet intent). "Share my week" (button by the stats line) draws a 1080x1350 PNG of the last 7 days on a canvas, with covers through `/img?u=` (CORS proxy, allowlisted image hosts only), then Share (iPhone share sheet with the file), Download, or Post on X (intent with text and link). With `SOCIAL_ENABLED` empty everything social returns 404 or hides. The main test instance runs with it on, the Google instance with it off.
 - **Privacy:** personal notes and transcripts never leave a user's own API responses. Profiles, feed, `/people`, landing "top rated" and "most must watch" (`featured`) and `shelf.json` use `publicItem` / explicit public columns only. Add a test whenever you touch these.
 - **Every query is user-scoped** in the Worker (`createStore(db, userId)`, `buildEntriesQuery({ userId })`). Entry ids (`yt_<id>`, `pod_<uuid>`, `web_<hash>`) are only unique per user.
 - **Each entry has four text fields, all private to its owner:** `transcript` (spoken words only), `description` (the show's or page's own notes; podcasts never put it in `transcript`), `personal_notes` (the user's), `claude_notes` (written by Claude via the MCP `write_claude_notes` tool, replace or append; old `rate_and_annotate.append_notes` also lands here, never in the user's notes). Search covers all four; the Markdown export includes them. `SCHEMA_VERSION` 3.
@@ -59,7 +59,6 @@ Hi-fi faceplate look: plate `#E6E8E2`, panel `#F4F5F0`, ink `#15171A`, mute `#5F
 0. Chrome Web Store: set `CHROME_EXTENSION_URL` in `worker/wrangler.toml` (chromewebstore.google.com/detail/...) once approved; it shows "Add to Chrome" on the landing page and in Settings, Chrome.
 1. One-tap Shortcut: set `SHORTCUT_ICLOUD_URL` in `worker/wrangler.toml` once Ryan shares the iCloud link.
 3. Share image (OG card) for profiles, for posting on X.
-7. "My week" share: one tap makes an image (1080x1080 and 1200x675) of what you watched and listened to in the last 7 days (or 5), with covers, titles and your signal bars, plus a ready-to-copy X post. Works with sharing off: it's an image the user posts, not a public page. Ryan likes it; build later.
 4. Password reset by email (needs an email provider such as Resend + a domain).
 5. Buy `signalshelf.app` (unregistered as of 24 Nov 2026) and point it at the Worker.
 6. Native iPhone wrapper (e.g. Capacitor) around the web app with a Share Extension. Skipped for launch; revisit if it gets traction.
