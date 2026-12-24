@@ -210,6 +210,18 @@ export async function featured(db) {
   return { video, podcast };
 }
 
+/** Most must-watch items across public shelves, for the People page. Public columns only. */
+export async function mustWatch(db, limit = 10) {
+  const { results } = await db.prepare(`
+    SELECT e.id, e.source, MAX(e.title) AS title, MAX(e.creator) AS creator, MAX(e.url) AS url,
+           MAX(CASE WHEN e.thumbnail LIKE 'https://%' THEN e.thumbnail END) AS thumbnail,
+           SUM(e.signal_rating = 5) AS must, COUNT(*) AS shelves
+    FROM entries e JOIN users u ON u.id = e.user_id AND ${PUBLIC_USER}
+    WHERE e.signal_rating >= 4 AND e.url LIKE 'https://%'
+    GROUP BY e.id ORDER BY must DESC, shelves DESC, MAX(e.updated_at) DESC LIMIT ?`).bind(limit).all();
+  return results;
+}
+
 // ---------- Username + password accounts ----------
 // PBKDF2-SHA256 via WebCrypto. Iterations are kept modest to fit Workers' CPU limits; logins are rate limited.
 const PBKDF2_ITERATIONS = 25000;

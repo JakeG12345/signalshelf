@@ -178,8 +178,8 @@ export function buildEntriesQuery({
     from = scoped
       ? 'entries_fts JOIN entries e ON e.id = entries_fts.id AND e.user_id = entries_fts.user_id'
       : 'entries_fts JOIN entries e ON e.id = entries_fts.id';
-    // snippet column index: transcript is column 3 locally, 4 in the cloud (user_id is column 1)
-    select += `, snippet(entries_fts, ${scoped ? 4 : 3}, '[', ']', '…', 24) AS match_snippet`;
+    // -1: quote whichever field matched (transcript, notes, takeaways...), not always the transcript
+    select += `, snippet(entries_fts, -1, '[', ']', '…', 24) AS match_snippet`;
     where.push('entries_fts MATCH ?');
     params.push(fts);
   }
@@ -198,7 +198,8 @@ export function buildEntriesQuery({
     title: 'e.title COLLATE NOCASE ASC',
     relevance: fts ? 'rank' : 'e.watched_at DESC'
   };
-  const order = orders[sort] || (fts ? orders.relevance : orders.recent);
+  // The id settles ties, so loading page after page never skips or repeats an item
+  const order = `${orders[sort] || (fts ? orders.relevance : orders.recent)}, e.id`;
   const lim = Math.min(Math.max(Number(limit) || 50, 1), 500);
   const off = Math.max(Number(offset) || 0, 0);
   params.push(lim, off);

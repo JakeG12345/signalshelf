@@ -223,12 +223,13 @@ export function renderPrivacy(origin) {
   h1 { margin:36px 0 6px; } h2 { font-size:18px; margin:30px 0 6px; }
   p, li { color:var(--mute); line-height:1.55; } ul { padding-left:20px; }</style></head>
 <body><main><a class="wordmark" href="${esc(origin)}/">${LOGO_SVG}Signal Shelf</a>
-<h1>Privacy</h1><p>Last updated 25 November 2026.</p>
+<h1>Privacy</h1><p>Last updated 24 December 2026.</p>
 <h2>What we store</h2>
 <ul>
 <li>What you save: links, titles, creators, transcripts, your ratings, tags, takeaways and notes.</li>
 <li>Your account: a username, an optional name and bio, and a scrambled password if you set one.</li>
 <li>A scrambled form of your network address, used only to limit abuse.</li>
+<li>One cookie that keeps you signed in on this device. No tracking cookies.</li>
 </ul>
 <h2>What others can see</h2>
 <p>Your shelf is private unless you turn on Public profile in Account. Then your profile shows what you saved, your ratings, tags and takeaways, and you may appear on the People page and home page. Your notes, Claude notes and transcripts are never shown to anyone else. Turn it off any time and your profile disappears.</p>
@@ -248,7 +249,7 @@ export function renderPrivacy(origin) {
 </ul>
 <p>We do not sell data or show ads.</p>
 <h2>Your data</h2>
-<p>In Account you can download everything or delete your shelf. Deleting removes your account and all of its data.</p>
+<p>Under You, in the app, you can download everything or delete your shelf. Deleting removes your account and all of its data.</p>
 </main></body></html>`;
 }
 

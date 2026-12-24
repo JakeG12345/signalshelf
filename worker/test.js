@@ -140,6 +140,30 @@ try {
     await j('/api/me', { method: 'PUT', headers: as(A), body: JSON.stringify({ is_private: false }) });
     assert.ok((await (await fetch(base + '/u/ryan_builds')).text()).includes('I build things'));
   });
+  await t('paging reaches every item once, even when saved at the same moment', async () => {
+    const k = (await j('/api/auth/anon', { method: 'POST', headers: ip(33) })).body.key;
+    for (const n of [1, 2, 3, 4]) await j('/api/ingest', { method: 'POST', headers: as(k), body: JSON.stringify({ id: `web_p${n}`, source: 'web', title: 'Same', url: 'https://example.com', watched_at: '2026-01-01T00:00:00Z' }) });
+    for (const sort of ['', 'oldest', 'rating', 'title']) {
+      const seen = [];
+      for (let o = 0; o < 4; o++) seen.push((await j(`/api/entries?limit=1&offset=${o}&sort=${sort}`, { headers: as(k) })).body[0].id);
+      assert.equal(new Set(seen).size, 4, sort || 'recent');
+    }
+    await j('/api/entries/web_p2', { method: 'PATCH', headers: as(k), body: JSON.stringify({ personal_notes: 'remember the walrus' }) });
+    assert.match((await j('/api/entries?q=walrus', { headers: as(k) })).body[0].match_snippet, /\[walrus\]/, 'quotes the field that matched');
+  });
+  await t('people in the app: public shelves and picks only, no notes or transcripts', async () => {
+    const r = (await j('/api/people', { headers: as(B) })).body;
+    assert.ok(r.people.some(p => p.handle === 'ryan_builds'));
+    assert.ok(r.picks.some(p => p.id === 'yt_AAAAAAAAAAA' && p.must === 1));
+    assert.deepEqual(Object.keys(r.picks[0]).sort(), ['creator', 'id', 'must', 'shelves', 'source', 'thumbnail', 'title', 'url']);
+    assert.ok(!JSON.stringify(r).includes('A-SECRET') && !JSON.stringify(r).includes('dentists'));
+    assert.equal((await j('/api/people?q=zzzz', { headers: as(B) })).body.people.length, 0);
+    await j('/api/me', { method: 'PUT', headers: as(A), body: JSON.stringify({ is_private: true }) });
+    const hidden = (await j('/api/people', { headers: as(B) })).body;
+    assert.ok(!JSON.stringify(hidden).includes('ryan_builds') && !hidden.picks.length, 'private shelf gone from both');
+    await j('/api/me', { method: 'PUT', headers: as(A), body: JSON.stringify({ is_private: false }) });
+    assert.equal((await j('/api/people')).status, 401);
+  });
   await t('people page + search', async () => {
     const people = await (await fetch(base + '/people')).text();
     assert.ok(people.includes('/u/ryan_builds'));
@@ -190,10 +214,58 @@ try {
     assert.equal((await j('/api/entries', { headers: as(S) })).status, 401, 'session ended');
     assert.equal((await j('/api/entries', { headers: as(A) })).status, 200, 'private key still works');
   });
+  await t('Home Screen: the cookie opens the same shelf, and logging out clears it', async () => {
+    const m = await j('/api/meta', { headers: as(A) });
+    const cookie = m.headers.get('set-cookie');
+    assert.match(cookie, /^ss_key=ss_\w+; Path=\/; HttpOnly; SameSite=Lax; Max-Age=34560000/);
+    const jar = { Cookie: `other=1; ${cookie.split(';')[0]}` };
+    assert.equal((await j('/api/auth/restore', { method: 'POST', headers: jar })).body.key, A);
+    assert.equal((await j('/api/meta', { headers: { ...as(A), ...jar } })).headers.get('set-cookie'), null, 'not sent again');
+    assert.equal((await j('/api/entries', { headers: jar })).status, 401, 'the cookie alone opens nothing else');
+    assert.equal((await j('/api/auth/restore', { method: 'POST' })).body.key, null);
+    const gone = await j('/api/auth/restore', { method: 'POST', headers: { Cookie: 'ss_key=ss_' + 'z'.repeat(32) } });
+    assert.equal(gone.body.key, null); assert.match(gone.headers.get('set-cookie'), /Max-Age=0/);
+    assert.match((await j('/api/auth/logout', { method: 'POST', headers: as(A) })).headers.get('set-cookie'), /^ss_key=; .*Max-Age=0/);
+  });
   await t('login attempts are rate limited per username', async () => {
     let last;
     for (let i = 0; i < 11; i++) last = await j('/api/auth/login', { method: 'POST', headers: ip(40 + i), body: JSON.stringify({ handle: 'ryan_builds', password: 'nope-nope-' + i }) });
     assert.equal(last.status, 429);
+  });
+  await t('transcript spending: monthly and daily limits, refunds, one payment per video', async () => {
+    const { default: Database } = await import('../node_modules/better-sqlite3/lib/index.js');
+    const { CLOUD_SCHEMA_SQL } = await import('./src/store.js');
+    const S = await import('./src/spend.js');
+    const lite = new Database(':memory:');
+    const stmt = (sql, args = []) => ({ bind: (...a) => stmt(sql, a), first: async () => lite.prepare(sql).get(...args) ?? null, run: async () => lite.prepare(sql).run(...args) });
+    const db = { prepare: sql => stmt(sql), batch: async list => { for (const x of list) await x.run(); } };
+    for (const sql of CLOUD_SCHEMA_SQL) lite.exec(sql);
+    const limits = { transcripts: { video: { personMonth: 2, siteDay: 3 }, podcast: { personMonth: 10, siteDay: 12 } } };
+    // Podcasts, by the hour
+    assert.deepEqual([null, 60, 3600, 3601].map(S.audioHours), [1, 1, 1, 2]);
+    assert.equal(await S.spend(db, 'a', limits, 'podcast', 6), '');
+    assert.equal(await S.spend(db, 'a', limits, 'podcast', 6), 'user', 'refused, and nothing taken');
+    assert.equal(await S.spend(db, 'a', limits, 'podcast', 4), '');
+    assert.equal(await S.spend(db, 'b', limits, 'podcast', 5), 'site');
+    assert.equal(await S.spend(db, 'b', limits, 'podcast', 2), '', 'a site refusal gives the person their hours back');
+    await S.correct(db, 'a', 'podcast', -4);
+    assert.equal(await S.spend(db, 'a', limits, 'podcast', 4), '', 'refunded hours can be used again');
+    assert.equal(await S.spend(db, 'c', limits, 'podcast', 11), 'user', 'longer than the whole allowance');
+    lite.prepare('UPDATE rate_limits SET reset_at = 1').run();
+    assert.equal(await S.spend(db, 'a', limits, 'podcast', 9), '', 'starts again when the window ends');
+    // Videos: the second person is free
+    let paid = 0, limited = '';
+    const forUser = (userId, provider) => S.paidYouTubeTranscript({ db, userId, limits, provider, onLimit: w => { limited = w; } });
+    const words = async () => { paid++; return 'shared words'; };
+    const v = id => `https://www.youtube.com/watch?v=${id}`;
+    assert.equal(await forUser('a', words)(v('one')), 'shared words');
+    assert.equal(await forUser('b', words)(v('one')), 'shared words'); assert.equal(paid, 1);
+    await assert.rejects(forUser('a', async () => { throw Object.assign(new Error('refused'), { unspent: true }); })(v('two')));
+    const silent = async () => { paid++; return ''; };
+    assert.equal(await forUser('a', silent)(v('two')), ''); assert.equal(await forUser('b', silent)(v('two')), '');
+    assert.equal(paid, 2, 'no captions is remembered too');
+    await assert.rejects(forUser('a', words)(v('three')), /limit/); assert.equal(limited, 'user');
+    assert.equal(S.paidYouTubeTranscript({ provider: null }), null);
   });
   await t('Supadata provider: sync, async job, limits (mocked)', async () => {
     const { supadataProvider } = await import('./src/transcripts.js');
@@ -565,6 +637,16 @@ try {
       assert.equal(bad.status, 502); assert.match(bad.body.error, /could not download the audio/);
       const e70 = (await g('/api/entries/pod_apple_70', { headers: as(k) })).body;
       assert.equal(e70.transcript_status, 'missing'); assert.equal(e70.description, 'Desc');
+    });
+    await t('podcasts past the monthly hours save without a transcript; refused audio is not counted', async () => {
+      const k = (await g('/api/auth/anon', { method: 'POST', headers: ip(96) })).body.key;
+      const save = (n, hours, audio = 'ok') => g('/api/ingest', { method: 'POST', headers: as(k), body: JSON.stringify({ id: `pod_apple_96${n}`, source: 'apple_podcasts', title: 'Long one', creator: 'Show', duration_sec: hours * 3600, enclosure_url: `https://cdn.example/${audio}${n}.mp3` }) });
+      assert.equal((await save(1, 6, 'broken')).body.entry.transcript_status, 'pending');
+      assert.equal((await g('/api/transcribe/pod_apple_961', { method: 'POST', headers: as(k) })).status, 502);
+      assert.equal((await save(2, 6)).body.entry.transcript_status, 'pending', 'the failed six hours came back');
+      const over = (await save(3, 6)).body;
+      assert.equal(over.ok, true); assert.equal(over.entry.transcript_status, 'missing');
+      assert.equal(over.notice, 'Saved. You have used your transcripts for this month.');
     });
     await t('Spotify episode links: names read from the episode page for matching', async () => {
       const k = (await g('/api/auth/anon', { method: 'POST', headers: ip(95) })).body.key;

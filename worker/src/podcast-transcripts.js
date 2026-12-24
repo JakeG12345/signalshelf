@@ -201,7 +201,7 @@ const resetPending = (db, userId, entryId) => db.prepare(`UPDATE entries SET tra
 
 /**
  * Runs a queued job for one of the user's episodes and waits for Deepgram.
- * Returns { status: 'ok', text, cacheKeys } | { status: 'running' } | { status: 'none' }.
+ * Returns { status: 'ok', text, cacheKeys, seconds } | { status: 'running' } | { status: 'none' }.
  * Throws an error with a readable message when Deepgram fails (the episode goes back to its description).
  */
 export async function runTranscription(env, db, userId, entryId) {
@@ -229,12 +229,12 @@ export async function runTranscription(env, db, userId, entryId) {
   if (text.length > 50) {
     let cacheKeys = [];
     try { cacheKeys = JSON.parse(job.cache_keys || '[]'); } catch { /* none */ }
-    return { status: 'ok', text, cacheKeys };
+    return { status: 'ok', text, cacheKeys, seconds: Number(data.metadata?.duration) || 0 };
   }
   await resetPending(db, userId, entryId);
   console.error('Deepgram failed', res.status, JSON.stringify(data).slice(0, 300));
   const why = res.ok ? 'no speech found' : (data.err_msg || data.message || data.error || `error ${res.status}`);
   const err = new Error(`Transcription failed (${String(why).slice(0, 140)})`);
-  err.status = 502; err.expose = true;
+  err.status = 502; err.expose = true; err.unspent = !res.ok && res.status > 0; // refused, so not charged
   throw err;
 }

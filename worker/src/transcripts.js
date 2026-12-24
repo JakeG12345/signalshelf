@@ -1,16 +1,18 @@
 // Supadata transcript provider (https://supadata.ai). Used when SUPADATA_API_KEY is set.
 // YouTube blocks most cloud servers from fetching captions; Supadata isn't blocked.
-const API = 'https://api.supadata.ai/v1';
+const unpaid = message => Object.assign(new Error(message), { unspent: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export function supadataProvider(apiKey, fetchImpl = fetch) {
+  const API = 'https://api.supadata.ai/v1';
   if (!apiKey) return null;
   const headers = { 'x-api-key': apiKey, Accept: 'application/json' };
 
   const read = async res => {
     const data = await res.json().catch(() => ({}));
-    if (res.status === 401 || res.status === 403) throw new Error('API key rejected');
-    if (res.status === 402 || res.status === 429) throw new Error('monthly limit reached');
+    if (res.status === 401 || res.status === 403) throw unpaid('API key rejected');
+    if (res.status === 402 || res.status === 429) throw unpaid('monthly limit reached');
+    if (res.status >= 500) throw new Error(`error ${res.status}`);
     if (!res.ok && res.status !== 202) return { text: '' };
     if (data.jobId && res.status === 202) return { jobId: data.jobId };
     if (data.status && data.status !== 'completed') return { pending: data.status !== 'failed' };
@@ -28,6 +30,7 @@ export function supadataProvider(apiKey, fetchImpl = fetch) {
         const next = await read(await fetchImpl(`${API}/transcript/${encodeURIComponent(r.jobId)}`, { headers, signal: AbortSignal.timeout(10000) }));
         if (!next.pending) { r = next; break; }
       }
+      if (r.jobId) throw new Error('still working on it'); // not the same as having no captions
     }
     return (r.text || '').replace(/\s+/g, ' ').trim();
   };

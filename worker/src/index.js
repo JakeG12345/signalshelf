@@ -9,11 +9,12 @@ import { ensureSchema, createStore } from './store.js';
 import { handleMcp } from './mcp.js';
 import { renderLanding, renderNotFound, renderPrivacy, renderTerms } from './landing.js';
 import { renderProfileHtml, renderPeopleHtml, publicItem } from '../../shared/profile-render.js';
-import { createAnonymousUser, resolveUser, updateProfile, listPeople, topSignal, userByHandle, followCounts, setFollow, isFollowing, listFollowing, feed, featured, rateLimit, looksLikeKey, createAccount, changePassword, login, logout, googleEnabled, googleStart, googleCallback } from './accounts.js';
+import { createAnonymousUser, resolveUser, updateProfile, listPeople, mustWatch, topSignal, userByHandle, followCounts, setFollow, isFollowing, listFollowing, feed, featured, rateLimit, looksLikeKey, createAccount, changePassword, login, logout, googleEnabled, googleStart, googleCallback } from './accounts.js';
 import { YT_STATE_PREFIX, youtubeLikesStart, youtubeLikesCallback, takeYoutubeLikes, searchPodcasts, podcastEpisodes } from './imports.js';
 import { podcastTranscript, queueTranscription, runTranscription, deepgramEnabled, episodeKeys, cachedTranscript, cacheTranscript } from './podcast-transcripts.js';
 import { captureLink, spotifyEpisodeInfo, spotifyEpisodeId } from '../../shared/capture.js';
 import { supadataProvider } from './transcripts.js';
+import { audioHours, correct, limitNotice, paidYouTubeTranscript, spend } from './spend.js';
 import { APP_VERSION, MONETIZATION_MODELS, SOURCES, STATUSES, HttpError } from '../../shared/core.js';
 import { DEFAULT_SHELF_SETTINGS, normalizeShelfSettings, shelfDataFromEntries, renderShelfHtml } from '../../shared/shelf-render.js';
 
@@ -35,7 +36,12 @@ function limitsFrom(env) {
     capturesPerUserPerDay: n(env.LIMIT_CAPTURES_PER_USER_DAY, 300),
     writesPerUserPerHour: n(env.LIMIT_WRITES_PER_USER_HOUR, 2000),
     itemsPerUser: n(env.LIMIT_ITEMS_PER_USER, 5000),
-    transcriptionsPerUserPerDay: n(env.LIMIT_TRANSCRIPTIONS_PER_USER_DAY, 30)
+    transcriptionsPerUserPerDay: n(env.LIMIT_TRANSCRIPTIONS_PER_USER_DAY, 30),
+    // Paid transcripts: videos are counted one by one, podcasts by the hour
+    transcripts: {
+      video: { personMonth: n(env.LIMIT_VIDEOS_PER_USER_MONTH, 60), siteDay: n(env.LIMIT_VIDEOS_PER_DAY, 100) },
+      podcast: { personMonth: n(env.LIMIT_PODCAST_HOURS_PER_USER_MONTH, 10), siteDay: n(env.LIMIT_PODCAST_HOURS_PER_DAY, 20) }
+    }
   };
 }
 
@@ -71,10 +77,20 @@ async function shelfFor(db, user) {
 }
 
 /** Link capture with the transcript service, skipping it for videos that already have a transcript. */
-export const captureFor = (env, store) => link => captureLink(link, {
-  transcriptProvider: supadataProvider(env.SUPADATA_API_KEY),
-  hasTranscript: async id => ((await store.get(id))?.transcript || '').length > 0
-});
+const captureFor = (env, db, store, limits) => async link => {
+  let limited = '';
+  const data = await captureLink(link, {
+    transcriptProvider: paidYouTubeTranscript({ db, userId: store.userId, limits, provider: supadataProvider(env.SUPADATA_API_KEY), onLimit: who => { limited = who; } }),
+    hasTranscript: async id => ((await store.get(id))?.transcript || '').length > 0
+  });
+  return { ...data, limited: data.transcript ? '' : limited };
+};
+
+// The shelf key, kept in a cookie as well: iPhone copies cookies (not local storage) when the app is added to the
+// Home Screen. Only /api/auth/restore reads it. Set on /api/meta because other sites can't make that request.
+const KEY_COOKIE = 'ss_key';
+const keyCookie = (url, key) => ({ 'Set-Cookie': `${KEY_COOKIE}=${key}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${key ? 400 * 86400 : 0}${url.protocol === 'https:' ? '; Secure' : ''}` });
+const cookieKey = request => ((request.headers.get('Cookie') || '').match(/(?:^|;\s*)ss_key=(ss_[A-Za-z0-9]+)/) || [])[1] || '';
 
 const captureGuard = (db, user, store, limits) => async () => {
   await rateLimit(db, `c:${user.id}`, limits.capturesPerUserPerDay, 86400, 'Daily save limit reached. Try again tomorrow.');
@@ -102,7 +118,7 @@ async function privateApi(request, url, ctx) {
   }
   if (path === '/api/auth/logout' && method === 'POST') {
     if (user.via_session) await logout(db, key);
-    return json({ ok: true, ended_session: user.via_session });
+    return json({ ok: true, ended_session: user.via_session }, 200, keyCookie(url, ''));
   }
 
   if (path === '/api/me') {
@@ -113,16 +129,21 @@ async function privateApi(request, url, ctx) {
     }
     if (method === 'DELETE') {
       await store.destroy();
-      return json({ ok: true, deleted: true });
+      return json({ ok: true, deleted: true }, 200, keyCookie(url, ''));
     }
   }
 
-  if (!socialOn(env) && (/^\/api\/(follow\/|following$|feed$|shelf\/)/.test(path))) throw new HttpError(404, 'Sharing is off for now.');
+  if (!socialOn(env) && (/^\/api\/(follow\/|following$|feed$|people$|shelf\/)/.test(path))) throw new HttpError(404, 'Sharing is off for now.');
   if ((m = path.match(/^\/api\/follow\/([A-Za-z0-9_]{3,20})$/))) {
     const target = await userByHandle(db, m[1]);
     if (!target) throw new HttpError(404, 'No one with that username.');
     if (method === 'GET') return json({ self: target.id === user.id, following: await isFollowing(db, user.id, target.id) });
     if (method === 'POST' || method === 'DELETE') return json(await setFollow(db, user.id, m[1], method === 'POST'));
+  }
+  if (path === '/api/people' && method === 'GET') {
+    const q = (url.searchParams.get('q') || '').slice(0, 40);
+    const [people, picks] = await Promise.all([listPeople(db, { q, limit: 40 }), q ? [] : mustWatch(db)]);
+    return json({ people, picks });
   }
   if (path === '/api/following' && method === 'GET') return json(await listFollowing(db, user.id));
   if (path === '/api/feed' && method === 'GET') return json(await feed(db, user.id, Math.min(Number(url.searchParams.get('limit')) || 60, 200)));
@@ -141,7 +162,7 @@ async function privateApi(request, url, ctx) {
       extensionUrl: extensionUrl(env),
       shortcutInstallUrl: /^https:\/\/www\.icloud\.com\/shortcuts\//.test(env.SHORTCUT_ICLOUD_URL || '') ? env.SHORTCUT_ICLOUD_URL : null,
       monetizationModels: MONETIZATION_MODELS, sources: SOURCES, statuses: STATUSES, stats: await store.stats()
-    });
+    }, 200, cookieKey(request) === key ? {} : keyCookie(url, key));
   }
 
   if (path === '/api/ingest' && method === 'POST') {
@@ -172,21 +193,32 @@ async function privateApi(request, url, ctx) {
     }));
     if (STATUSES.includes(b.status) && b.status !== entry.status) entry.status = (await store.update(entry.id, { status: b.status })).status;
     // No published transcript: queue speech-to-text; the app runs it next via /api/transcribe/<id>
+    let limited = '';
     if (podcast && entry.transcript_status !== 'ok' && b.enclosure_url && deepgramEnabled(env)) {
       try {
         await rateLimit(db, `stt:${user.id}`, limits.transcriptionsPerUserPerDay, 86400, 'Daily transcription limit reached.');
-        // 3. Transcribe the audio
-        if (await queueTranscription(env, db, { userId: user.id, entryId: entry.id, audioUrl: b.enclosure_url, cacheKeys })) entry.transcript_status = 'pending';
+        // 3. Transcribe the audio, if the allowance covers it
+        const hours = audioHours(entry.duration_sec);
+        limited = await spend(db, user.id, limits, 'podcast', hours);
+        if (!limited) {
+          if (await queueTranscription(env, db, { userId: user.id, entryId: entry.id, audioUrl: b.enclosure_url, cacheKeys })) entry.transcript_status = 'pending';
+          else await correct(db, user.id, 'podcast', -hours);
+        }
       } catch (err) { if (err.status !== 429) console.error(err); }
     }
-    return json({ ok: true, entry, message: savedMessage(entry) });
+    return json({ ok: true, entry, message: savedMessage(entry), ...(limited ? { notice: limitNotice(limited) } : {}) });
   }
 
   if ((m = path.match(/^\/api\/transcribe\/(.+)$/)) && method === 'POST') {
     const id = decodeURIComponent(m[1]);
-    if (!(await store.get(id))) throw new HttpError(404, 'Not on your shelf.');
-    const r = await runTranscription(env, db, user.id, id);
+    const before = await store.get(id);
+    if (!before) throw new HttpError(404, 'Not on your shelf.');
+    const hours = audioHours(before.duration_sec); // what saving it took from the allowance
+    let r;
+    try { r = await runTranscription(env, db, user.id, id); }
+    catch (err) { if (err.unspent) await correct(db, user.id, 'podcast', -hours); throw err; }
     if (r.status === 'ok') {
+      if (r.seconds) await correct(db, user.id, 'podcast', audioHours(r.seconds) - hours);
       await cacheTranscript(db, r.cacheKeys, r.text, 'deepgram');
       await store.update(id, { transcript: r.text });
     }
@@ -206,12 +238,12 @@ async function privateApi(request, url, ctx) {
     const { url: link, status, watched_at } = await readJson(request);
     if (!link) throw new HttpError(400, 'url is required');
     await guardCapture();
-    const { warnings, ...data } = await ctx.capture(link);
+    const { warnings, limited, ...data } = await ctx.capture(link);
     if (data.source === 'apple_podcasts' && data.transcript_status === 'description') { data.description = data.transcript; data.transcript = ''; data.transcript_status = null; }
     let entry = await store.upsert({ ...data, watched_at: validDate(watched_at) });
     if (status && STATUSES.includes(status)) entry = await store.update(entry.id, { status });
     entry = slim(entry);
-    return json({ ok: true, entry, warnings, message: savedMessage(entry) });
+    return json({ ok: true, entry, warnings, message: savedMessage(entry), ...(limited ? { notice: limitNotice(limited) } : {}) });
   }
 
   if (path === '/api/sync/podcasts' && method === 'POST') {
@@ -443,6 +475,13 @@ async function handle(request, env) {
         return json(await createAnonymousUser(db, request, limits), 201);
       }
 
+      // Opened with no key on this device (a new Home Screen app): hand back the one in the cookie
+      if (path === '/api/auth/restore' && request.method === 'POST') {
+        const saved = cookieKey(request);
+        const user = looksLikeKey(saved) ? await resolveUser(db, saved) : null;
+        return user ? json({ key: saved }) : json({ key: null }, 200, saved ? keyCookie(url, '') : {});
+      }
+
       // ---------- Private ----------
       const isMcp = path === '/mcp' || path.startsWith('/mcp/');
       if (!path.startsWith('/api/') && !isMcp) {
@@ -456,9 +495,9 @@ async function handle(request, env) {
       const store = createStore(db, user.id);
       if (isMcp) {
         await rateLimit(db, `w:${user.id}`, limits.writesPerUserPerHour, 3600, 'Too many requests this hour.');
-        return handleMcp(request, { store, origin: url.origin, user, social: socialOn(env), guardCapture: captureGuard(db, user, store, limits), capture: captureFor(env, store) });
+        return handleMcp(request, { store, origin: url.origin, user, social: socialOn(env), guardCapture: captureGuard(db, user, store, limits), capture: captureFor(env, db, store, limits) });
       }
-      return await privateApi(request, url, { db, user, key, limits, store, env, capture: captureFor(env, store) });
+      return await privateApi(request, url, { db, user, key, limits, store, env, capture: captureFor(env, db, store, limits) });
     } catch (err) {
       const status = err.status || 500;
       if (status >= 500) console.error(err);

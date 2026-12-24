@@ -193,6 +193,22 @@ await t('import: Takeout JSON (ads and removed videos skipped, newest first, de-
   assert.deepEqual(r.map(i => i.key), ['yt_AAAAAAAAAAA', 'yt_CCCCCCCCCCC']);
   assert.equal(r[0].watched_at, '2026-11-23T10:00:00.000Z'); assert.equal(r[0].title, 'How to price an agency');
 });
+await t('reader: paragraphs keep every word, with or without punctuation; find falls back to single words', async () => {
+  const { paragraphs, matcher } = await import('../server/public/reader.js');
+  const words = s => s.split(/\s+/).filter(Boolean);
+  const caps = Array.from({ length: 900 }, (_, i) => `word${i}`).join(' ');
+  const spoken = 'It cost 3.5 million dollars. Then we sold it. '.repeat(60);
+  for (const text of [caps, spoken]) {
+    const p = paragraphs(text);
+    assert.ok(p.length > 3 && p.every(x => x.length <= 1000)); assert.deepEqual(words(p.join(' ')), words(text));
+  }
+  assert.ok(paragraphs(spoken).every(x => x.endsWith('.')));
+  assert.deepEqual(paragraphs('One.\n\nTwo.'), ['One.', 'Two.']); assert.deepEqual(paragraphs(''), []);
+  const hits = (q, text) => { const m = matcher(q, text); return m ? text.match(m) : null; };
+  assert.deepEqual(hits('c++ (fast)', 'Use C++ (fast) now'), ['C++ (fast)']);
+  assert.deepEqual(hits('pricing agency', 'Agency work. Good pricing.'), ['Agency', 'pricing']);
+  assert.equal(matcher('a', 'a a a'), null); assert.equal(matcher('missing', 'text'), null);
+});
 await t('import: Takeout HTML (default format) incl. locale dates Safari cannot parse', async () => {
   const imp = await import('../server/public/importers.js');
   const cell = (id, title, ch, when, ad = false) => `<div class="outer-cell mdl-cell mdl-cell--12-col mdl-shadow--2dp"><div class="mdl-grid"><div class="header-cell mdl-cell mdl-cell--12-col"><p class="mdl-typography--title">YouTube<br></p></div><div class="content-cell mdl-cell mdl-cell--6-col mdl-typography--body-1">Watched&nbsp;<a href="https://www.youtube.com/watch?v=${id}">${title}</a><br><a href="https://www.youtube.com/channel/UCx">${ch}</a><br>${when}<br></div><div class="content-cell mdl-cell mdl-cell--6-col mdl-typography--body-1 mdl-typography--text-right"></div><div class="content-cell mdl-cell mdl-cell--12-col mdl-typography--caption"><b>Products:</b><br>&emsp;YouTube<br>${ad ? '<b>Details:</b><br>&emsp;From Google Ads<br>' : ''}</div></div></div>`;
