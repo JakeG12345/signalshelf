@@ -17,11 +17,11 @@ export function paragraphs(text) {
 
 const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** A pattern for the phrase; if the phrase isn't there, for any of its words. Null when nothing matches. */
+/** Text is paragraphs joined by newlines, so a phrase never matches across two. Returns a pattern for the phrase; if the phrase isn't there, for any of its words. Null when nothing matches. */
 export function matcher(query, text) {
   const q = String(query || '').trim();
   if (q.length < 2) return null;
-  const phrase = escapeRe(q).replace(/\s+/g, '\\s+');
+  const phrase = escapeRe(q).replace(/\s+/g, ' '); // paragraphs() leaves single spaces
   if (new RegExp(phrase, 'i').test(text)) return new RegExp(phrase, 'gi');
   const words = q.split(/\s+/).filter(w => w.length > 2).map(escapeRe);
   const any = words.join('|');

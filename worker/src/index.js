@@ -11,10 +11,10 @@ import { renderLanding, renderNotFound, renderPrivacy, renderTerms } from './lan
 import { renderProfileHtml, renderPeopleHtml, publicItem } from '../../shared/profile-render.js';
 import { createAnonymousUser, resolveUser, updateProfile, listPeople, mustWatch, topSignal, userByHandle, followCounts, setFollow, isFollowing, listFollowing, feed, featured, rateLimit, looksLikeKey, createAccount, changePassword, login, logout, googleEnabled, googleStart, googleCallback } from './accounts.js';
 import { YT_STATE_PREFIX, youtubeLikesStart, youtubeLikesCallback, takeYoutubeLikes, searchPodcasts, podcastEpisodes } from './imports.js';
-import { podcastTranscript, queueTranscription, runTranscription, deepgramEnabled, episodeKeys, cachedTranscript, cacheTranscript } from './podcast-transcripts.js';
+import { podcastTranscript, queueTranscription, runTranscription, expiredJobs, cancelJob, deepgramEnabled, episodeKeys, cachedTranscript, cacheTranscript } from './podcast-transcripts.js';
 import { captureLink, spotifyEpisodeInfo, spotifyEpisodeId } from '../../shared/capture.js';
 import { supadataProvider } from './transcripts.js';
-import { audioHours, correct, limitNotice, paidYouTubeTranscript, spend } from './spend.js';
+import { audioHours, correct, giveBackPerson, limitNotice, overLimit, paidYouTubeTranscript, spend } from './spend.js';
 import { APP_VERSION, MONETIZATION_MODELS, SOURCES, STATUSES, HttpError } from '../../shared/core.js';
 import { DEFAULT_SHELF_SETTINGS, normalizeShelfSettings, shelfDataFromEntries, renderShelfHtml } from '../../shared/shelf-render.js';
 
@@ -198,10 +198,11 @@ async function privateApi(request, url, ctx) {
       try {
         await rateLimit(db, `stt:${user.id}`, limits.transcriptionsPerUserPerDay, 86400, 'Daily transcription limit reached.');
         // 3. Transcribe the audio, if the allowance covers it
+        for (const old of await expiredJobs(db)) await giveBackPerson(db, old.user_id, 'podcast', old.hours);
         const hours = audioHours(entry.duration_sec);
         limited = await spend(db, user.id, limits, 'podcast', hours);
         if (!limited) {
-          if (await queueTranscription(env, db, { userId: user.id, entryId: entry.id, audioUrl: b.enclosure_url, cacheKeys })) entry.transcript_status = 'pending';
+          if (await queueTranscription(env, db, { userId: user.id, entryId: entry.id, audioUrl: b.enclosure_url, cacheKeys, hours })) entry.transcript_status = 'pending';
           else await correct(db, user.id, 'podcast', -hours);
         }
       } catch (err) { if (err.status !== 429) console.error(err); }
@@ -211,14 +212,13 @@ async function privateApi(request, url, ctx) {
 
   if ((m = path.match(/^\/api\/transcribe\/(.+)$/)) && method === 'POST') {
     const id = decodeURIComponent(m[1]);
-    const before = await store.get(id);
-    if (!before) throw new HttpError(404, 'Not on your shelf.');
-    const hours = audioHours(before.duration_sec); // what saving it took from the allowance
+    if (!(await store.get(id))) throw new HttpError(404, 'Not on your shelf.');
     let r;
-    try { r = await runTranscription(env, db, user.id, id); }
-    catch (err) { if (err.unspent) await correct(db, user.id, 'podcast', -hours); throw err; }
+    try { r = await runTranscription(env, db, user.id, id, () => overLimit(db, user.id, limits, 'podcast')); }
+    catch (err) { await correct(db, user.id, 'podcast', -(err.refund || 0)); throw err; }
+    if (r.refund) await correct(db, user.id, 'podcast', -r.refund);
     if (r.status === 'ok') {
-      if (r.seconds) await correct(db, user.id, 'podcast', audioHours(r.seconds) - hours);
+      if (r.seconds) await correct(db, user.id, 'podcast', audioHours(r.seconds) - r.hours);
       await cacheTranscript(db, r.cacheKeys, r.text, 'deepgram');
       await store.update(id, { transcript: r.text });
     }
@@ -254,7 +254,7 @@ async function privateApi(request, url, ctx) {
     const p = url.searchParams;
     return json(await store.query({
       q: p.get('q') || '', source: p.get('source'), minRating: p.get('minRating') ? Number(p.get('minRating')) : null,
-      model: p.get('model'), status: p.get('status'), sort: p.get('sort'), limit: Number(p.get('limit')) || 100, offset: p.get('offset')
+      model: p.get('model'), status: p.get('status'), sort: p.get('sort'), transcriptStatus: p.get('transcript'), limit: Number(p.get('limit')) || 100, offset: p.get('offset')
     }));
   }
 
@@ -281,6 +281,7 @@ async function privateApi(request, url, ctx) {
     if (method === 'PATCH') return json({ ok: true, entry: slim(await store.update(id, await readJson(request))) });
     if (method === 'DELETE') {
       if (!(await store.remove(id))) throw new HttpError(404, 'Not found');
+      await correct(db, user.id, 'podcast', -(await cancelJob(db, user.id, id))); // deleted before it was transcribed
       return json({ ok: true });
     }
   }

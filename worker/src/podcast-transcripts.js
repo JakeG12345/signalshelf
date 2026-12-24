@@ -153,6 +153,8 @@ export async function podcastTranscript({ feedUrl, guid, enclosure, title }, fet
 // the next time the app loads; failures come back as a readable error and the episode keeps its description.
 const JOB_TTL_SEC = 86400;
 const RUNNING_SEC = 360;
+// An episode's real length is only known once it's transcribed, so few run at once: a wrong length can't cost much.
+const MAX_RUNNING = { person: 2, site: 4 };
 
 export const deepgramEnabled = env => !!env.DEEPGRAM_API_KEY;
 
@@ -176,17 +178,27 @@ export async function cacheTranscript(db, keys, text, source) {
 }
 
 /** Queues transcription of an episode's audio. Returns true when queued. */
-export async function queueTranscription(env, db, { userId, entryId, audioUrl, cacheKeys = [] }) {
+export async function queueTranscription(env, db, { userId, entryId, audioUrl, cacheKeys = [], hours = 0 }) {
   if (!deepgramEnabled(env) || !isHttp(audioUrl)) return false;
   const now = Math.floor(Date.now() / 1000);
   await db.batch([
-    db.prepare('DELETE FROM stt_jobs WHERE created_at < ?').bind(now - JOB_TTL_SEC),
-    db.prepare(`INSERT INTO stt_jobs (user_id, entry_id, audio_url, cache_keys, created_at, started_at) VALUES (?, ?, ?, ?, ?, NULL)
-      ON CONFLICT(user_id, entry_id) DO UPDATE SET audio_url = excluded.audio_url, cache_keys = excluded.cache_keys, created_at = excluded.created_at, started_at = NULL`)
-      .bind(userId, entryId, audioUrl, JSON.stringify(cacheKeys), now),
+    db.prepare(`INSERT INTO stt_jobs (user_id, entry_id, audio_url, cache_keys, created_at, started_at, hours) VALUES (?, ?, ?, ?, ?, NULL, ?)
+      ON CONFLICT(user_id, entry_id) DO UPDATE SET audio_url = excluded.audio_url, cache_keys = excluded.cache_keys, created_at = excluded.created_at, started_at = NULL, hours = excluded.hours`)
+      .bind(userId, entryId, audioUrl, JSON.stringify(cacheKeys), now, hours),
     db.prepare("UPDATE entries SET transcript_status = 'pending' WHERE user_id = ? AND id = ?").bind(userId, entryId)
   ]);
   return true;
+}
+
+/** Drops jobs that never ran within a day. Returns [{ user_id, hours }] so the hours can be given back. */
+export async function expiredJobs(db) {
+  const { results } = await db.prepare('DELETE FROM stt_jobs WHERE created_at < ? RETURNING user_id, hours, started_at').bind(Math.floor(Date.now() / 1000) - JOB_TTL_SEC).all();
+  return results.filter(j => !j.started_at && j.hours);
+}
+/** Drops one episode's job. Returns the hours it had reserved, or 0 when it had already started. */
+export async function cancelJob(db, userId, entryId) {
+  const job = await db.prepare('DELETE FROM stt_jobs WHERE user_id = ? AND entry_id = ? RETURNING hours, started_at').bind(userId, entryId).first();
+  return job && !job.started_at ? job.hours || 0 : 0;
 }
 
 /** Text from a Deepgram result: paragraphs when available, else the flat transcript. */
@@ -201,13 +213,21 @@ const resetPending = (db, userId, entryId) => db.prepare(`UPDATE entries SET tra
 
 /**
  * Runs a queued job for one of the user's episodes and waits for Deepgram.
- * Returns { status: 'ok', text, cacheKeys, seconds } | { status: 'running' } | { status: 'none' }.
+ * overLimit: async () => true when the allowance is already used up; the job is then dropped.
+ * Returns { status: 'ok', text, cacheKeys, seconds, hours } | { status: 'running' } | { status: 'none' }.
  * Throws an error with a readable message when Deepgram fails (the episode goes back to its description).
  */
-export async function runTranscription(env, db, userId, entryId) {
+export async function runTranscription(env, db, userId, entryId, overLimit = async () => false) {
   const now = Math.floor(Date.now() / 1000);
   const job = await db.prepare('SELECT * FROM stt_jobs WHERE user_id = ? AND entry_id = ? AND created_at >= ?').bind(userId, entryId, now - JOB_TTL_SEC).first();
   if (!job || !deepgramEnabled(env)) { await resetPending(db, userId, entryId); return { status: 'none' }; }
+  if (!job.started_at && await overLimit()) {
+    const hours = await cancelJob(db, userId, entryId);
+    await resetPending(db, userId, entryId);
+    return { status: 'none', refund: hours };
+  }
+  const busy = await db.prepare('SELECT COUNT(*) AS site, COALESCE(SUM(user_id = ?), 0) AS person FROM stt_jobs WHERE started_at >= ?').bind(userId, now - RUNNING_SEC).first();
+  if (busy.site >= MAX_RUNNING.site || busy.person >= MAX_RUNNING.person) return { status: 'running' };
   // Claim it, unless another request is already waiting on Deepgram for this episode
   const claim = await db.prepare('UPDATE stt_jobs SET started_at = ? WHERE user_id = ? AND entry_id = ? AND (started_at IS NULL OR started_at < ?)')
     .bind(now, userId, entryId, now - RUNNING_SEC).run();
@@ -229,12 +249,12 @@ export async function runTranscription(env, db, userId, entryId) {
   if (text.length > 50) {
     let cacheKeys = [];
     try { cacheKeys = JSON.parse(job.cache_keys || '[]'); } catch { /* none */ }
-    return { status: 'ok', text, cacheKeys, seconds: Number(data.metadata?.duration) || 0 };
+    return { status: 'ok', text, cacheKeys, seconds: Number(data.metadata?.duration) || 0, hours: job.hours || 0 };
   }
   await resetPending(db, userId, entryId);
   console.error('Deepgram failed', res.status, JSON.stringify(data).slice(0, 300));
   const why = res.ok ? 'no speech found' : (data.err_msg || data.message || data.error || `error ${res.status}`);
   const err = new Error(`Transcription failed (${String(why).slice(0, 140)})`);
-  err.status = 502; err.expose = true; err.unspent = !res.ok && res.status > 0; // refused, so not charged
+  err.status = 502; err.expose = true; err.refund = !res.ok && res.status > 0 ? job.hours || 0 : 0; // refused, so not charged
   throw err;
 }

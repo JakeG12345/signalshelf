@@ -17,7 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
 <style>
   /* Signal Shelf identity: hi-fi faceplate greys, ink lettering, one lit colour for the signal meter. */
-  :root { --plate:#E6E8E2; --panel:#F4F5F0; --well:#D8DBD3; --ink:#15171A; --mute:#5F645F; --line:#C3C7BE; --signal:#2740FF; --warn:#8A5200; --red:#B3261E;
+  :root { --plate:#E6E8E2; --panel:#F4F5F0; --well:#D8DBD3; --ink:#15171A; --mute:#5F645F; --line:#C3C7BE; --signal:#2740FF; --edge:#7D837A; --warn:#8A5200; --red:#B3261E;
     --font:"Archivo","Helvetica Neue",Helvetica,Arial,sans-serif; color-scheme:light; }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
@@ -27,7 +27,8 @@
   :focus-visible { outline:2px solid var(--signal); outline-offset:2px; }
   .wide { font-stretch:125%; font-weight:800; letter-spacing:-.02em; }
   .container { max-width:1180px; margin:0 auto; padding:22px 24px 48px; }
-  header { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:22px; }
+  header { display:flex; align-items:center; gap:12px; margin-bottom:22px; }
+  header .count { color:var(--mute); font-size:14px; margin-right:auto; }
   h1 { margin:0; font-size:18px; font-stretch:125%; font-weight:800; letter-spacing:-.01em; display:flex; align-items:center; gap:10px; }
   h2 { font-stretch:125%; font-weight:800; letter-spacing:-.01em; font-size:20px; }
   .stats { color:var(--mute); font-size:14px; margin:0 0 18px; }
@@ -47,11 +48,8 @@
   .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
 
   /* Add bar: the one loud control on the page */
-  .addbar { margin-bottom:6px; }
-  .statsrow { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
-  .statsrow .stats { margin:0; }
+  .addbar { margin:0; }
   #week .weekimg { width:100%; max-width:440px; display:block; margin:10px auto; border:1px solid var(--line); border-radius:6px; background:var(--well); aspect-ratio:4/5; }
-  .addhint { margin:0 0 14px; font-size:13px; color:var(--mute); }
   .addbar .addwrap { flex:1; min-width:260px; position:relative; display:flex; }
   .addbar input { flex:1; min-width:0; border-color:var(--ink); padding:12px 14px; }
   .addpick { position:absolute; top:calc(100% + 6px); left:0; right:0; z-index:30; background:var(--panel); border:1.5px solid var(--ink); border-radius:6px; max-height:60vh; overflow-y:auto; box-shadow:0 10px 30px rgba(0,0,0,.12); }
@@ -68,10 +66,11 @@
   .addpick .opt.done:hover { background:none; }
   .addpick .msg { padding:12px; color:var(--mute); font-size:14px; }
   .addbar button { padding:12px 18px; }
-  .filters { margin-bottom:22px; }
-  .filters input { flex:1; min-width:220px; }
-  .fsel { display:contents; }
-  .filters select { font-size:14px; padding:8px 10px; }
+  .searchrow { display:flex; gap:8px; margin-bottom:14px; }
+  .searchrow input { flex:1; min-width:0; }
+  .searchrow button.on { background:var(--ink); color:var(--plate); }
+  .filters { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; }
+  .filters select { font-size:16px; padding:8px 10px; max-width:100%; }
 
   /* The signal meter */
   .bars { display:inline-flex; align-items:flex-end; gap:3px; height:18px; vertical-align:middle; }
@@ -79,11 +78,17 @@
   .bars > :nth-child(1) { height:28%; } .bars > :nth-child(2) { height:46%; } .bars > :nth-child(3) { height:64%; }
   .bars > :nth-child(4) { height:82%; } .bars > :nth-child(5) { height:100%; }
   .bars .on { background:var(--signal); }
-  .bars button { cursor:pointer; }
-  .bars button::after { content:''; position:absolute; left:-3px; right:-3px; top:-30px; bottom:-8px; } /* generous tap area */
-  .bars button:hover { background:var(--ink); }
-  .bars.tap { height:24px; gap:5px; } .bars.tap > * { width:9px; }
-  .bars.big { height:52px; gap:7px; } .bars.big > * { width:18px; border-radius:2px; }
+  .bars i:not(.on) { box-shadow:inset 0 0 0 1px var(--edge); }
+  /* Bars you can press: five columns, each as wide as a thumb, with the bar standing in it */
+  .bars.touch { display:flex; height:48px; gap:0; max-width:240px; width:100%; }
+  .bars.touch button { flex:1; min-width:36px; height:100% !important; width:auto; background:none; display:flex; align-items:flex-end; justify-content:center; cursor:pointer; border-radius:3px; }
+  .bars.touch button i { width:16px; border-radius:2px; }
+  .bars.touch button:nth-child(1) i { height:28%; } .bars.touch button:nth-child(2) i { height:44%; } .bars.touch button:nth-child(3) i { height:60%; }
+  .bars.touch button:nth-child(4) i { height:76%; } .bars.touch button:nth-child(5) i { height:92%; }
+  .bars.touch button:active i { background:var(--ink); }
+  @media (hover:hover) { .bars.touch button:hover i:not(.on) { background:var(--mute); } }
+  .bars.touch.big { height:64px; max-width:280px; } .bars.touch.big button i { width:24px; }
+  .card .bars.touch { margin-left:-10px; }
   .meter { display:flex; align-items:flex-end; gap:10px; margin-top:4px; }
   .meter span:last-child { font-size:13px; color:var(--mute); line-height:1.1; }
   .meter.rated span:last-child { color:var(--ink); font-weight:650; }
@@ -94,10 +99,10 @@
   .card.pending { cursor:default; opacity:.7; }
   .hbtn { display:inline-block; text-decoration:none; color:var(--ink); border:1.5px solid var(--ink); border-radius:4px; padding:8px 14px; font-weight:650; }
   .hbtn:hover { border-color:var(--signal); color:var(--signal); }
-  .viewtabs { display:flex; gap:20px; margin:0 0 16px; }
-  .viewtabs button { border:0; border-radius:0; padding:6px 0; font-size:16px; color:var(--mute); border-bottom:3px solid transparent; }
-  .viewtabs button.on { color:var(--ink); border-bottom-color:var(--signal); }
-  .viewtabs button:hover { color:var(--ink); }
+  .tabs { display:flex; gap:22px; margin:0 0 16px; }
+  .tabs button { border:0; border-radius:0; padding:10px 0; font-size:16px; color:var(--mute); border-bottom:3px solid transparent; }
+  .tabs button[aria-selected="true"] { color:var(--ink); border-bottom-color:var(--signal); }
+  .tabs button:hover { color:var(--ink); }
   .feed { border-top:3px solid var(--ink); }
   .fitem { display:grid; grid-template-columns:150px 1fr auto; gap:18px; padding:16px 0; border-bottom:1px solid var(--line); align-items:start; }
   .fitem .thumb { border-radius:3px; overflow:hidden; }
@@ -110,7 +115,8 @@
   .switchrow input { width:18px; height:18px; accent-color:var(--signal); }
   .card.pending .ph { animation:pulse 1.2s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity:.35; } }
-  .thumb { aspect-ratio:16/9; background:var(--well); position:relative; }
+  .thumb { aspect-ratio:16/9; background:var(--well); position:relative; overflow:hidden; }
+  .thumb > img { position:absolute; inset:0; }
   .thumb img { width:100%; height:100%; object-fit:cover; display:block; }
   .thumb .ph .fav { width:56px; height:56px; border-radius:12px; object-fit:contain; background:var(--panel); box-shadow:0 1px 3px rgba(0,0,0,.15); grid-area:1/1; position:relative; z-index:1; }
   .thumb .ph > span { grid-area:1/1; }
@@ -136,8 +142,6 @@
   .mc { background:var(--plate); max-width:820px; margin:0 auto; border-radius:6px; border:1.5px solid var(--ink); padding:22px 26px 24px; }
   .mhead { display:flex; gap:12px; align-items:flex-start; }
   .mhead h2 { margin:0; }
-  .mhead input { flex:1; font-size:20px; font-weight:700; background:transparent; border-color:transparent; padding:4px 6px; margin-left:-6px; }
-  .mhead input:hover { border-color:var(--line); }
   .x { border:none; font-size:24px; line-height:1; padding:4px 8px; color:var(--mute); }
   label.lbl { display:block; font-size:14px; font-weight:700; margin:22px 0 7px; }
   label.lbl span { font-weight:400; color:var(--mute); }
@@ -150,16 +154,79 @@
   .tagpick input { padding:4px 11px; border-radius:999px; font-size:13px; width:170px; }
   textarea { width:100%; resize:vertical; line-height:1.5; }
   .desc { white-space:pre-wrap; font-size:14px; color:#2c3033; margin-top:8px; max-height:320px; overflow-y:auto; }
-  #m-transcript { min-height:220px; font-size:14px; color:#2c3033; }
   .mfoot { display:flex; justify-content:space-between; align-items:center; margin-top:22px; gap:10px; flex-wrap:wrap; }
-  .dirty { color:var(--warn); font-size:13px; }
   details summary { cursor:pointer; font-size:14px; font-weight:700; margin-top:22px; }
   .warnbox { border-left:3px solid var(--warn); background:var(--panel); color:var(--warn); padding:8px 12px; font-size:14px; margin-top:12px; }
 
+  /* Places: in the header on a computer, a row of keys at the bottom on a phone */
+  .keys { display:flex; gap:22px; }
+  .keys button { position:relative; border:0; padding:10px 2px; font-size:15px; color:var(--mute); }
+  .keys button[aria-current] { color:var(--ink); }
+  .keys button[aria-current]::before { content:''; position:absolute; left:0; right:0; bottom:2px; height:4px; background:var(--signal); }
+  .keys .savekey, #btn-paste, .savebox .mhead { display:none; }
+  .savebox { margin-bottom:18px; }
+  body:not([data-view="shelf"]) .savebox:not(.open) { display:none; }
+  .view > h2 { margin:0 0 14px; font-size:26px; }
+
+  .upnext { margin:0 0 18px; }
+  .upnext h3, .sect { font-size:14px; font-weight:700; margin:0 0 8px; }
+  .upnext div { display:flex; gap:12px; overflow-x:auto; scrollbar-width:none; scroll-snap-type:x proximity; padding-bottom:2px; }
+  .upnext div::-webkit-scrollbar { display:none; }
+  .upnext button { flex:0 0 136px; border:0; padding:0; text-align:left; scroll-snap-align:start; font-size:13px; font-weight:600; line-height:1.3; }
+  .upnext .thumb { display:block; width:136px; border-radius:3px; overflow:hidden; margin-bottom:6px; }
+  .upnext .t { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .more { padding:18px 0; text-align:center; color:var(--mute); font-size:14px; }
+
+  /* Saved: rate it on the spot */
+  .just { position:fixed; z-index:7; right:24px; bottom:24px; width:auto; max-width:360px; background:var(--panel); border:1.5px solid var(--ink); border-radius:6px; padding:12px 16px 14px; }
+  .just .top { display:flex; align-items:center; gap:10px; }
+  .just .top b { flex:1; }
+  .just .bottom { display:flex; align-items:center; gap:12px; justify-content:space-between; }
+  .just .bottom > button { flex:none; }
+
+  /* One item */
+  #v-item { max-width:720px; margin:0 auto; }
+  .itop { display:flex; align-items:center; gap:6px; margin:-8px 0 12px; position:relative; }
+  .itop button, .itop a { border:0; min-height:44px; padding:8px 10px; font-weight:650; color:var(--ink); text-decoration:none; display:inline-flex; align-items:center; }
+  .itop [data-back] { padding-left:0; }
+  .itop span { flex:1; text-align:right; color:var(--mute); font-size:13px; }
+  .menubox { position:absolute; right:0; top:46px; z-index:6; background:var(--panel); border:1.5px solid var(--ink); border-radius:6px; min-width:210px; }
+  .menubox button { display:flex; width:100%; padding:10px 14px; }
+  .menubox button + button { border-top:1px solid var(--line); border-radius:0; }
+  .menubox .danger { color:var(--red); }
+  #e-title { margin:0 0 6px; font-size:26px; line-height:1.2; font-stretch:112%; overflow-wrap:anywhere; outline:0; }
+  #e-titleform { display:flex; gap:8px; margin-bottom:8px; } #e-titleform input { flex:1; min-width:0; }
+  .erate { display:flex; align-items:flex-end; gap:16px; margin:16px 0 10px; }
+  #e-bars { flex:1; max-width:240px; }
+  .erate .side { display:flex; flex-direction:column; gap:6px; } .erate select { padding:6px 8px; margin-left:-2px; }
+  .find { position:sticky; top:0; z-index:3; display:flex; gap:6px; align-items:center; background:var(--plate); padding:calc(8px + env(safe-area-inset-top)) 0 8px; margin-top:calc(-8px - env(safe-area-inset-top)); }
+  .find input { flex:1; min-width:0; }
+  .find span { font-size:14px; color:var(--mute); white-space:nowrap; }
+  .find button { width:44px; height:44px; padding:0; border-color:var(--line); }
+  .read { font-size:17px; line-height:1.65; overflow-wrap:anywhere; }
+  .read p { margin:0 0 1.1em; }
+  .read mark { background:none; color:var(--signal); font-weight:700; }
+  .read mark.now { background:var(--signal); color:#fff; border-radius:2px; box-shadow:0 0 0 2px var(--signal); }
+  .itembar { display:flex; gap:10px; margin-top:20px; }
+  #v-item textarea { font-size:16px; }
+
+  /* People and profiles */
+  .plist { list-style:none; margin:0 0 26px; padding:0; border-top:3px solid var(--ink); }
+  .plist a { display:grid; grid-template-columns:44px 1fr auto; gap:12px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); color:inherit; text-decoration:none; }
+  .avatar { width:44px; height:44px; border-radius:50%; background:var(--ink); color:var(--plate); display:grid; place-items:center; font-size:18px; font-stretch:125%; font-weight:800; }
+  .plist .n { text-align:right; } .plist span { min-width:0; overflow-wrap:anywhere; }
+  .phead { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:18px; }
+  .phead h2 { margin:0; } .phead p { margin:4px 0 0; }
+  .phead button[aria-pressed="true"] { background:var(--ink); color:var(--plate); }
+  #v-you { max-width:620px; }
+  .keep { border:1.5px solid var(--ink); border-radius:6px; background:var(--panel); padding:16px; margin-bottom:14px; }
+  .keep p { margin:0 0 12px; }
+
   @media (display-mode: standalone) { .container { padding-top:calc(34px + env(safe-area-inset-top)) !important; } }
-  .toast { position:fixed; bottom:calc(20px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%) translateY(20px); background:var(--ink); color:var(--plate); padding:10px 16px; border-radius:4px; opacity:0; transition:opacity .2s, transform .2s; z-index:20; max-width:90vw; pointer-events:none; font-weight:500; }
+  .toast { position:fixed; bottom:calc(20px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%) translateY(20px); background:var(--ink); color:var(--plate); padding:10px 16px; border-radius:4px; opacity:0; transition:opacity .2s, transform .2s; z-index:20; width:max-content; max-width:90vw; pointer-events:none; font-weight:500; }
   .toast.show { opacity:1; transform:translateX(-50%); }
   .toast.err { background:var(--red); color:#fff; }
+  .toast button { pointer-events:auto; color:inherit; border:0; padding:4px 0 4px 14px; text-decoration:underline; }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
   .grid2 input, .grid2 select { width:100%; }
   .connect { font-size:15px; }
@@ -207,121 +274,215 @@
     .hbtn { padding:7px 11px; font-size:14px; }
     .grid2 { grid-template-columns:1fr; }
     .container { padding:calc(34px + env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom)); }
-    header { margin-bottom:16px; }
-    header .row button { padding:7px 11px; font-size:14px; }
-    .addbar .addwrap, .addbar input, .filters input { min-width:0; flex-basis:100%; }
-    .addbar select, .addbar button { flex:1; }
-    .fsel { display:flex; gap:8px; overflow-x:auto; flex-basis:100%; padding-bottom:2px; scrollbar-width:none; }
-    .fsel::-webkit-scrollbar { display:none; }
-    .fsel select { flex:none; border-radius:999px; }
+    header { margin-bottom:14px; }
+    .addbar .addwrap { min-width:0; flex-basis:100%; }
+    .addbar button { flex:1; }
     .kbd { display:none; }
     .grid { grid-template-columns:1fr; gap:0; border-top:3px solid var(--ink); }
     .card { flex-direction:row; background:transparent; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:14px 0; gap:12px; }
     .thumb { width:112px; flex:none; aspect-ratio:16/9; align-self:flex-start; border-radius:3px; overflow:hidden; }
     .thumb .ph { font-size:18px; }
     .badge, .flag { display:none; }
-    .cbody { padding:0; }
+    .cbody { padding:0; min-width:0; }
+    /* Bottom row of keys: flat, a lamp over the one you're on, Save always solid */
+    .container { padding-bottom:calc(92px + env(safe-area-inset-bottom)); }
+    .keys, .itembar { position:fixed; left:0; right:0; bottom:0; z-index:8; display:flex; gap:0; background:var(--plate); border-top:3px solid var(--ink); padding-bottom:env(safe-area-inset-bottom); }
+    .keys button, .itembar button { flex:1; height:56px; border:0; border-radius:0; font-size:15px; }
+    .keys button + button, .itembar button + button { border-left:1px solid var(--line); }
+    .keys button[aria-current]::before { top:0; left:50%; width:22px; margin-left:-11px; bottom:auto; }
+    .keys .savekey, .keys .savekey:hover { display:block; background:var(--ink); color:var(--plate); }
+    body[data-view="item"] header { display:none; }
+    .savebox { display:none; }
+    .savebox.open { display:block; position:fixed; z-index:9; top:0; left:0; right:0; margin:0; background:var(--plate); border-bottom:3px solid var(--ink); padding:calc(14px + env(safe-area-inset-top)) 16px 18px; box-shadow:0 0 0 100vmax rgba(21,23,26,.55); }
+    .savebox .mhead { display:flex; align-items:center; margin-bottom:10px; }
+    .savebox .addpick { position:static; margin-top:8px; box-shadow:none; max-height:50vh; }
+    .savebox .addwrap { flex-direction:column; }
+    .savebox .addbar input { flex:none; width:100%; }
+    #btn-paste { display:block; }
+    .just { left:0; right:0; bottom:calc(59px + env(safe-area-inset-bottom)); max-width:none; border-width:3px 0 0; border-radius:0; }
+    body[data-view="item"] .just { display:none; }
+    .toast { bottom:calc(74px + env(safe-area-inset-bottom)); }
     .modal { padding:0; }
     .mc { border-radius:0; min-height:100%; border:none; padding:calc(14px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom)); }
     .mfoot { position:sticky; bottom:0; background:var(--plate); padding:10px 0 4px; }
   }
 </style>
 </head>
-<body>
+<body data-view="shelf">
 <div class="container">
   <header>
-    <h1><svg width="26" height="22" viewBox="0 0 26 22" aria-hidden="true"><rect x="0" y="15.8" width="4" height="6.2" rx="0.8" fill="#2740FF"/><rect x="5.5" y="11.9" width="4" height="10.1" rx="0.8" fill="#2740FF"/><rect x="11" y="7.9" width="4" height="14.1" rx="0.8" fill="#2740FF"/><rect x="16.5" y="4" width="4" height="18" rx="0.8" fill="#2740FF"/><rect x="22" y="0" width="4" height="22" rx="0.8" fill="#2740FF"/></svg>Signal Shelf</h1>
-    <div class="row">
-      <button id="btn-sync" hidden>Sync Apple Podcasts</button>
-      <button id="btn-import">Import</button>
-      <button id="btn-connect" hidden>Account</button>
-      <button id="btn-settings" hidden>Settings</button>
-      <a id="btn-people" class="hbtn" href="/people" hidden>People</a>
-      <button id="btn-shelf" hidden>Public Shelf</button>
-    </div>
+    <h1><svg width="26" height="22" viewBox="0 0 26 22" aria-hidden="true"><rect x="0" y="15.8" width="4" height="6.2" rx="0.8" fill="#2740FF"/><rect x="5.5" y="11.9" width="4" height="10.1" rx="0.8" fill="#2740FF"/><rect x="11" y="7.9" width="4" height="14.1" rx="0.8" fill="#2740FF"/><rect x="16.5" y="4" width="4" height="18" rx="0.8" fill="#2740FF"/><rect x="22" y="0" width="4" height="22" rx="0.8" fill="#2740FF"/></svg>Signal Shelf</h1><span class="count" id="count"></span>
+    <nav class="keys" id="keys" aria-label="Main">
+      <button type="button" data-go="shelf" aria-current="page">Shelf</button>
+      <button type="button" data-go="people" hidden>People</button>
+      <button type="button" data-go="you">You</button>
+      <button type="button" class="savekey" data-opensave>Save</button>
+    </nav>
   </header>
-  <div class="statsrow"><div class="stats" id="stats">Loading…</div><button type="button" class="copy" id="btn-week">Share my week</button></div>
 
-  <form class="row addbar" id="addform">
-    <div class="addwrap"><input id="addurl" type="text" placeholder="Paste a link or search for a podcast" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" />
-      <div id="addpick" class="addpick" hidden></div></div>
-    <select id="addstatus"><option value="watched">Watched</option><option value="to_watch">To watch</option></select>
-    <button type="submit" class="primary">Save to shelf</button>
-  </form>
-  <p class="addhint">Paste a link to any educational resource (best with YouTube, Spotify and Apple Podcasts) or search for a podcast.</p>
-
-  <div class="row filters">
-    <input id="q" type="search" placeholder="Search transcripts, takeaways and notes" />
-    <div class="fsel">
-    <select id="f-source"><option value="">All sources</option><option value="youtube">YouTube</option><option value="apple_podcasts">Podcasts</option></select>
-    <select id="f-rating"><option value="">Any signal</option><option value="5">5 bars</option><option value="4">4 bars or more</option><option value="3">3 bars or more</option><option value="1">Rated</option></select>
-    <select id="f-model"><option value="">All tags</option></select>
-    <select id="f-status"><option value="">Any status</option><option value="watched">Watched</option><option value="to_watch">To watch</option><option value="in_progress">In progress</option></select>
-    <select id="f-sort"><option value="">Newest</option><option value="rating">Highest signal</option><option value="oldest">Oldest</option><option value="title">Title</option></select>
-    </div>
+  <div class="savebox" id="savebox">
+    <div class="mhead"><h2 style="flex:1">Save</h2><button type="button" class="x" id="save-close" aria-label="Close">×</button></div>
+    <form class="row addbar" id="addform">
+      <div class="addwrap"><input id="addurl" type="text" placeholder="Paste a link or search podcasts" aria-label="Link or podcast name" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" />
+        <div id="addpick" class="addpick" hidden></div></div>
+      <button type="button" id="btn-paste">Paste</button>
+      <button type="submit" class="primary">Save</button>
+    </form>
   </div>
 
-  <nav class="viewtabs" id="viewtabs" hidden>
-    <button type="button" data-view="mine" class="on">My shelf</button>
-    <button type="button" data-view="following">Following</button>
-  </nav>
-  <div class="grid" id="list"></div>
-  <div id="feed" hidden></div>
+  <section class="view" id="v-shelf">
+    <div class="searchrow">
+      <input id="q" type="search" placeholder="Search your shelf" aria-label="Search your shelf" />
+      <button type="button" id="btn-filter" aria-expanded="false" aria-controls="filters">Filter</button>
+    </div>
+    <div class="filters" id="filters" hidden>
+    <select id="f-source" aria-label="Source"><option value="">All sources</option><option value="youtube">YouTube</option><option value="apple_podcasts">Podcasts</option><option value="web">Links</option></select>
+    <select id="f-rating" aria-label="Rating"><option value="">Any signal</option><option value="5">5 bars</option><option value="4">4 bars or more</option><option value="3">3 bars or more</option><option value="1">Rated</option></select>
+    <select id="f-model" aria-label="Tag"><option value="">All tags</option></select>
+    <select id="f-status" aria-label="Status"><option value="">Any status</option><option value="watched">Watched</option><option value="to_watch">To watch</option><option value="in_progress">In progress</option></select>
+    <select id="f-sort" aria-label="Order"><option value="">Newest</option><option value="rating">Highest signal</option><option value="oldest">Oldest</option><option value="title">Title</option></select>
+    </div>
+    <div class="upnext" id="upnext" hidden></div>
+    <div class="grid" id="list"></div>
+    <div class="more" id="more" hidden></div>
+  </section>
+
+  <section class="view" id="v-item" hidden>
+    <div class="itop">
+      <button type="button" data-back>‹ Back</button>
+      <span id="e-state" role="status"></span>
+      <a id="e-open" target="_blank" rel="noopener">Open ↗</a>
+      <button type="button" id="e-menu" aria-label="More" aria-expanded="false">•••</button>
+      <div class="menubox" id="e-menubox" hidden>
+        <button type="button" data-do="title">Edit title</button>
+        <button type="button" data-do="transcript">Edit transcript</button>
+        <button type="button" data-do="desc">Description</button>
+        <button type="button" data-do="delete" class="danger">Delete</button>
+      </div>
+    </div>
+    <h2 id="e-title" tabindex="-1"></h2>
+    <form id="e-titleform" hidden><input aria-label="Title" maxlength="500"><button class="primary">Done</button></form>
+    <div class="meta" id="e-meta"></div>
+    <div class="erate"><span id="e-bars"></span><div class="side"><b id="e-label"></b>
+      <select id="e-status" aria-label="Status"><option value="watched">Watched</option><option value="to_watch">To watch</option><option value="in_progress">In progress</option></select></div></div>
+    <div class="tabs" id="e-tabs" role="tablist">
+      <button type="button" role="tab" data-tab="transcript" aria-controls="e-transcript">Transcript</button>
+      <button type="button" role="tab" data-tab="notes" aria-controls="e-notes">Notes</button>
+    </div>
+    <div id="e-transcript" role="tabpanel">
+      <div class="desc" id="e-desc" hidden></div>
+      <div class="find" id="e-find" hidden>
+        <input id="e-q" type="search" placeholder="Find in transcript" aria-label="Find in transcript" enterkeyhint="search">
+        <span id="e-hits" role="status"></span>
+        <button type="button" id="e-prev" aria-label="Previous match" hidden>↑</button>
+        <button type="button" id="e-next" aria-label="Next match" hidden>↓</button>
+      </div>
+      <p class="meta" id="e-msg" hidden></p>
+      <div class="read" id="e-text"></div>
+      <form id="e-paste" hidden><textarea rows="5" aria-label="Transcript" placeholder="Paste a transcript"></textarea>
+        <div class="row" style="margin-top:10px"><button class="primary">Save transcript</button><button type="button" id="e-pastecancel">Cancel</button></div></form>
+    </div>
+    <div id="e-notes" role="tabpanel" hidden>
+      <label class="lbl" for="e-takeaways" style="margin-top:0">Key takeaways <span>(one per line)</span></label>
+      <textarea id="e-takeaways" data-field="key_takeaways" rows="4"></textarea>
+      <label class="lbl" for="e-mine">Your notes</label>
+      <textarea id="e-mine" data-field="personal_notes" rows="5"></textarea>
+      <label class="lbl" for="e-claude">Claude notes</label>
+      <textarea id="e-claude" data-field="claude_notes" rows="4"></textarea>
+      <div class="lbl" style="font-size:14px;font-weight:700;margin:22px 0 7px">Tags</div>
+      <div class="tagpick" id="e-tags"></div>
+    </div>
+    <div class="itembar"><button type="button" id="e-copy">Copy transcript</button><button type="button" id="e-share">Share</button></div>
+  </section>
+
+  <section class="view" id="v-people" hidden>
+    <h2>People</h2>
+    <div class="tabs" id="ptabs" role="tablist">
+      <button type="button" role="tab" data-ptab="following">Following</button>
+      <button type="button" role="tab" data-ptab="discover">Discover</button>
+    </div>
+    <div id="p-following" role="tabpanel"></div>
+    <div id="p-discover" role="tabpanel" hidden>
+      <div class="searchrow"><input id="p-q" type="search" placeholder="Find someone" aria-label="Find someone" autocapitalize="off" autocorrect="off"></div>
+      <div id="p-results"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-profile" hidden></section>
+
+  <section class="view connect" id="v-you" hidden>
+    <h2>You</h2>
+    <div class="keep cloudonly" id="y-guest" hidden>
+      <p><b>Keep this shelf</b><br>Sign up to use it on any device.</p>
+      <div class="row"><button type="button" class="primary" data-account="signup">Sign up</button><button type="button" data-account="login">Log in</button></div>
+    </div>
+    <div id="y-user" hidden>
+      <div class="phead"><div><b id="y-name" style="font-size:18px"></b><p class="meta" id="y-counts"></p></div><button type="button" data-account="edit">Edit</button></div>
+      <div id="y-social">
+        <label class="switchrow" style="margin:0 0 10px"><input type="checkbox" id="y-public"> Public profile</label>
+        <p class="meta" style="margin:0 0 12px">Shows what you save, your ratings, tags and takeaways. Never notes or transcripts.</p>
+        <div class="row" id="y-share" style="margin-bottom:14px"><button type="button" id="y-view">View profile</button><button type="button" id="y-shareprofile">Share profile</button><a class="hbtn" id="y-postx" target="_blank" rel="noopener">Post on X</a></div>
+      </div>
+    </div>
+    <p class="stats" id="stats"></p>
+    <div class="crow" style="border-top:3px solid var(--ink)"><div><b>Share my week</b><span>A picture of your last 7 days.</span></div><button type="button" class="copy" id="btn-week">Make it</button></div>
+    <div class="crow"><div><b>Import</b><span>From YouTube or podcasts.</span></div><button type="button" class="copy" id="btn-import">Import</button></div>
+    <div class="crow" id="y-sync" hidden><div><b>Apple Podcasts</b><span>Read the library on this Mac.</span></div><button type="button" class="copy" id="btn-sync">Sync Apple Podcasts</button></div>
+    <div class="crow" id="y-shelf" hidden><div><b>Public Shelf</b><span>Make a page of your top picks.</span></div><button type="button" class="copy" id="btn-shelf">Open</button></div>
+    <div class="cloudonly" hidden>
+    <details class="cgroup" id="a-connect">
+      <summary>iPhone</summary>
+      <div class="crow">
+        <div><b>Add the app</b><span>In Safari: Share, then Add to Home Screen.</span></div>
+      </div>
+      <div class="crow">
+        <div><b>Save from YouTube and Podcasts</b><span>Adds Signal Shelf to the share menu.</span></div>
+        <button class="primary" type="button" id="c-shortcut-install" hidden>Add to iPhone</button>
+      </div>
+      <ol id="sc-manual">
+        <li>Open <b>Shortcuts</b>, tap <b>+</b>, name it <b>Save to Signal Shelf</b>.</li>
+        <li>Tap <b>ⓘ</b> and turn on <b>Show in Share Sheet</b>.</li>
+        <li>Add <b>URL Encode</b> (input: Shortcut Input).</li>
+        <li>Add <b>Open URLs</b>: paste your link, then add <i>URL Encoded Text</i> right after it. <button class="copy" type="button" id="c-shortcut-copy">Copy link</button></li>
+      </ol>
+    </details>
+    <details class="cgroup">
+      <summary>Claude</summary>
+      <div class="crow">
+        <div><b>Connect your shelf</b><span>claude.ai: Settings, Connectors, Add custom connector. Paste the link.</span></div>
+        <button class="copy" type="button" id="c-mcp-copy">Copy link</button>
+      </div>
+    </details>
+    <details class="cgroup" id="c-chrome">
+      <summary>Chrome</summary>
+      <div class="crow">
+        <div><b>Chrome extension</b><span id="c-ext-text">Saves videos and podcast episodes as you watch.</span></div>
+        <button class="primary" type="button" id="c-ext-connect" hidden>Connect</button>
+        <a class="hbtn primary" id="c-ext-get" href="#" target="_blank" rel="noopener" hidden>Add to Chrome</a>
+        <button class="copy" type="button" id="c-key-copy">Copy key</button>
+      </div>
+    </details>
+
+    <div class="crow" style="margin-top:10px">
+      <div><b>Private link</b><span id="a-synctext"></span></div>
+      <button class="copy" type="button" id="c-sync-copy">Copy link</button>
+    </div>
+    <details class="cgroup">
+      <summary>Open a different shelf</summary>
+      <form class="row" id="switchform" style="margin:8px 0"><input id="switchkey" placeholder="Paste a private link or key" autocapitalize="none" autocorrect="off" style="flex:1;min-width:0" /><button type="submit">Switch</button></form>
+    </details>
+
+    <label class="lbl">Your data</label>
+    <p><a href="#" id="c-export-md">Export transcripts (Markdown, for Claude or any AI)</a><br><a href="#" id="c-export">Download all data (JSON)</a> · <a href="#" id="c-delete" style="color:var(--red)">Delete my shelf</a></p>
+      <p id="y-logout" hidden style="margin-top:18px"><a href="#" id="a-logout">Log out</a></p>
+    </div>
+  </section>
 </div>
 
-<!-- Entry editor -->
-<div id="modal" class="modal" role="dialog" aria-modal="true">
-  <div class="mc">
-    <div class="mhead">
-      <input id="m-title" aria-label="Title" />
-      <button class="x" data-close title="Close (Esc)">×</button>
-    </div>
-    <div class="meta" id="m-meta"></div>
-    <div id="m-warn"></div>
-
-    <div class="grid2">
-      <div>
-        <label class="lbl">How much signal?</label>
-        <div class="rate" id="m-rate"></div>
-      </div>
-      <div>
-        <label class="lbl">Status</label>
-        <select id="m-status"><option value="watched">Watched</option><option value="to_watch">To watch</option><option value="in_progress">In progress</option></select>
-      </div>
-    </div>
-
-    <label class="lbl">Tags</label>
-    <div class="tagpick" id="m-tags"></div>
-
-    <label class="lbl">Key takeaways <span>(one per line)</span></label>
-    <textarea id="m-takeaways" rows="5" placeholder="What was worth remembering"></textarea>
-
-    <label class="lbl">Claude notes</label>
-    <textarea id="m-cnotes" rows="5" placeholder="Empty. In Claude, ask it to write notes on this episode."></textarea>
-
-    <label class="lbl">Your notes</label>
-    <textarea id="m-notes" rows="4" placeholder="Only you see these"></textarea>
-
-    <details id="m-ddetails" hidden>
-      <summary>Description</summary>
-      <div id="m-desc" class="desc"></div>
-    </details>
-
-    <details id="m-tdetails">
-      <summary id="m-tsummary">Transcript</summary>
-      <p style="margin:8px 0"><button type="button" class="copy" id="m-copyt">Copy transcript</button></p>
-      <textarea id="m-transcript" rows="12" placeholder="No transcript captured. You can paste one here."></textarea>
-    </details>
-
-    <div class="mfoot">
-      <button class="danger" id="m-delete">Delete</button>
-      <div class="row">
-        <span class="dirty" id="m-dirty"></span>
-        <button data-close>Cancel</button>
-        <button class="primary" id="m-save">Save <span class="kbd" style="opacity:.6;font-weight:400">⌘↵</span></button>
-      </div>
-    </div>
-  </div>
+<!-- Just saved: rate it while it's fresh -->
+<div class="just" id="just" hidden>
+  <div class="top"><b id="j-title" role="status"></b><button type="button" class="x" id="j-close" aria-label="Close">×</button></div>
+  <div class="bottom"><span id="j-bars" style="flex:1"></span><button type="button" id="j-later">To watch</button></div>
 </div>
 
 <!-- Shelf publisher -->
@@ -389,62 +550,11 @@
         <p class="meta" style="margin:8px 0 10px" id="p-note">Notes and transcripts are always private.</p>
         <div class="row" style="justify-content:space-between">
           <button class="primary" type="submit">Save</button>
-          <span><span id="a-viewwrap"><a href="#" id="a-viewprofile">View profile</a> · <a href="#" id="a-postx" target="_blank" rel="noopener">Post on X</a> · </span><a href="#" id="a-logout">Log out</a></span>
+          <span><span id="a-viewwrap"><a href="#" id="a-viewprofile">View profile</a> · <a href="#" id="a-postx" target="_blank" rel="noopener">Post on X</a></span></span>
         </div>
       </form>
     </div>
 
-  </div>
-</div>
-
-<!-- Settings: connect iPhone, Claude and Chrome; private link; your data -->
-<div id="settings" class="modal" role="dialog" aria-modal="true">
-  <div class="mc connect" style="max-width:620px">
-    <div class="mhead"><h2 style="margin:0;flex:1">Settings</h2><button class="x" data-close>×</button></div>
-    <details class="cgroup" id="a-connect">
-      <summary>iPhone</summary>
-      <div class="crow">
-        <div><b>Add the app</b><span>In Safari: Share, then Add to Home Screen.</span></div>
-      </div>
-      <div class="crow">
-        <div><b>Save from YouTube and Podcasts</b><span>Adds Signal Shelf to the share menu.</span></div>
-        <button class="primary" type="button" id="c-shortcut-install" hidden>Add to iPhone</button>
-      </div>
-      <ol id="sc-manual">
-        <li>Open <b>Shortcuts</b>, tap <b>+</b>, name it <b>Save to Signal Shelf</b>.</li>
-        <li>Tap <b>ⓘ</b> and turn on <b>Show in Share Sheet</b>.</li>
-        <li>Add <b>URL Encode</b> (input: Shortcut Input).</li>
-        <li>Add <b>Open URLs</b>: paste your link, then add <i>URL Encoded Text</i> right after it. <button class="copy" type="button" id="c-shortcut-copy">Copy link</button></li>
-      </ol>
-    </details>
-    <details class="cgroup">
-      <summary>Claude</summary>
-      <div class="crow">
-        <div><b>Connect your shelf</b><span>claude.ai: Settings, Connectors, Add custom connector. Paste the link.</span></div>
-        <button class="copy" type="button" id="c-mcp-copy">Copy link</button>
-      </div>
-    </details>
-    <details class="cgroup" id="c-chrome">
-      <summary>Chrome</summary>
-      <div class="crow">
-        <div><b>Chrome extension</b><span id="c-ext-text">Saves videos and podcast episodes as you watch.</span></div>
-        <button class="primary" type="button" id="c-ext-connect" hidden>Connect</button>
-        <a class="hbtn primary" id="c-ext-get" href="#" target="_blank" rel="noopener" hidden>Add to Chrome</a>
-        <button class="copy" type="button" id="c-key-copy">Copy key</button>
-      </div>
-    </details>
-
-    <div class="crow" style="margin-top:10px">
-      <div><b>Private link</b><span id="a-synctext"></span></div>
-      <button class="copy" type="button" id="c-sync-copy">Copy link</button>
-    </div>
-    <details class="cgroup">
-      <summary>Open a different shelf</summary>
-      <form class="row" id="switchform" style="margin:8px 0"><input id="switchkey" placeholder="Paste a private link or key" autocapitalize="none" autocorrect="off" style="flex:1;min-width:0" /><button type="submit">Switch</button></form>
-    </details>
-
-    <label class="lbl">Your data</label>
-    <p><a href="#" id="c-export-md">Export transcripts (Markdown, for Claude or any AI)</a><br><a href="#" id="c-export">Download all data (JSON)</a> · <a href="#" id="c-delete" style="color:var(--red)">Delete my shelf</a></p>
   </div>
 </div>
 
@@ -534,14 +644,12 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const safeUrl = u => /^https?:\/\//i.test(String(u || '')) ? String(u) : '';
 let META = { monetizationModels: [], stats: {} };
-let current = null;      // entry being edited
-let draft = null;        // { rating, models:Set }
-let dirty = false;
-
 const TOKEN_KEY = 'ss_token';
+const LOGGED_OUT = 'ss_logged_out';
 const getToken = () => { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } };
 const setToken = t => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch {} };
 
+const DRAFT_KEY = () => `ss_drafts_${META.user?.id || 'local'}`; // by person, not key: a new login gets a new key
 async function api(path, opts = {}) {
   const token = getToken();
   const res = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(opts.headers || {}) } });
@@ -551,7 +659,7 @@ async function api(path, opts = {}) {
     setToken(''); await ensureAccount();
     return api(path, { ...opts, _retried: true });
   }
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status, switched: !!opts._retried });
   return data;
 }
 
@@ -560,6 +668,14 @@ async function ensureAccount() {
   if (getToken()) return;
   const health = await fetch('/api/health').then(r => r.json()).catch(() => ({}));
   if (!health.accounts) return; // local Mac server: no accounts
+  // A new Home Screen app (or a browser that cleared its storage) gets this device's shelf back from the cookie.
+  // Not after logging out: that must stay logged out.
+  let loggedOut = false;
+  try { loggedOut = !!localStorage.getItem(LOGGED_OUT); localStorage.removeItem(LOGGED_OUT); } catch {}
+  if (!loggedOut) {
+    const saved = await fetch('/api/auth/restore', { method: 'POST' }).then(r => r.json()).catch(() => ({}));
+    if (saved.key) return setToken(saved.key);
+  }
   const res = await fetch('/api/auth/anon', { method: 'POST' });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Could not create your shelf');
@@ -574,16 +690,21 @@ function keyFromInput(text) {
 }
 
 let toastTimer;
-function toast(msg, isErr = false) {
+function toast(msg, isErr = false, action = null) { // action: { label, fn }
   const t = $('#toast');
   t.textContent = msg; t.className = 'toast show' + (isErr ? ' err' : '');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = 'toast', isErr ? 6000 : 2800);
+  if (action) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = action.label;
+    b.onclick = () => { t.className = 'toast'; action.fn(); };
+    t.append(b);
+  }
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = 'toast', isErr || action ? 6000 : 2800);
 }
 
 const SOURCE_LABEL = { youtube: 'YouTube', apple_podcasts: 'Podcast', web: 'Link', manual: 'Manual' };
 const LABELS = ['Not rated', 'Noise', 'Thin', 'Useful', 'High signal', 'Must watch'];
 const barsStatic = n => `<span class="bars" role="img" aria-label="Signal ${n || 0} of 5">${[1,2,3,4,5].map(i => `<i${i <= n ? ' class="on"' : ''}></i>`).join('')}</span>`;
-const barsButtons = (n, cls) => `<span class="bars ${cls}" role="group" aria-label="Signal rating">${[1,2,3,4,5].map(i => `<button type="button" data-star="${i}" class="${i <= n ? 'on' : ''}" aria-label="${i} of 5, ${LABELS[i]}" title="${LABELS[i]}"></button>`).join('')}</span>`;
+const barsTouch = (n, cls = '') => `<span class="bars touch ${cls}" role="group" aria-label="Signal rating">${[1,2,3,4,5].map(i => `<button type="button" data-star="${i}" aria-pressed="${i === n}" aria-label="${i} of 5, ${LABELS[i]}" title="${LABELS[i]}"><i${i <= n ? ' class="on"' : ''}></i></button>`).join('')}</span>`;
 let ITEMS = new Map();
 const fmtDate = d => d ? new Date(d.replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(d) ? '' : 'Z')).toLocaleDateString(undefined, { day:'numeric', month:'short', year:'numeric' }) : '';
 const fmtDur = s => !s ? '' : s >= 3600 ? `${Math.floor(s/3600)}h ${Math.round(s%3600/60)}m` : `${Math.round(s/60)}m`;
@@ -594,18 +715,41 @@ const cacheGet = name => { try { return JSON.parse(localStorage.getItem(cacheKey
 const cacheSet = (name, v) => { try { localStorage.setItem(cacheKey(name), JSON.stringify(v)); } catch {} };
 let metaTimer;
 const refreshMetaSoon = () => { clearTimeout(metaTimer); metaTimer = setTimeout(() => loadMeta().catch(() => {}), 800); };
-const hasFilters = () => ['#q', '#f-source', '#f-rating', '#f-model', '#f-status', '#f-sort'].some(sel => $(sel).value.trim());
+const FILTERS = ['#f-source', '#f-rating', '#f-model', '#f-status', '#f-sort'];
+const hasFilters = () => ['#q', ...FILTERS].some(sel => $(sel).value.trim());
 
+const PAGE = 100;
+const LIST = { n: 0, done: true, busy: false }; // n: how many of the server's items are on screen
+const cacheList = () => { if (!hasFilters()) cacheSet('entries', [...ITEMS.values()].slice(0, PAGE)); };
 function renderList(items, filtered = hasFilters()) {
   ITEMS = new Map(items.map(it => [it.id, it]));
   $('#list').innerHTML = items.length ? items.map(card).join('') :
-    `<div class="empty">${filtered ? 'Nothing matches. Clear the search or filters to see everything.' : '<b>Your shelf is empty.</b>Paste a link to any educational resource, or search for a podcast.'}</div>`;
-  if (!filtered) cacheSet('entries', items.slice(0, 200));
+    `<div class="empty">${filtered ? 'Nothing matches. Clear the search or filters to see everything.' : '<b>Your shelf is empty.</b>Save a video, podcast or any link.<br><button type="button" class="primary" data-opensave style="margin-top:16px">Save something</button>'}</div>`;
+  if (!filtered) cacheSet('entries', items.slice(0, PAGE));
+  renderUpNext();
 }
 function replaceCard(it) {
-  const el = document.querySelector(`.card[data-id="${CSS.escape(it.id)}"]`);
+  const el = document.querySelector(`#list .card[data-id="${CSS.escape(it.id)}"]`);
   if (el) el.outerHTML = card(it);
-  if (!hasFilters()) cacheSet('entries', [...ITEMS.values()].slice(0, 200));
+  cacheList();
+}
+function removeItem(id) {
+  document.querySelector(`#list .card[data-id="${CSS.escape(id)}"]`)?.remove();
+  if (ITEMS.delete(id)) LIST.n--;
+  UPNEXT = UPNEXT.filter(it => it.id !== id);
+  cacheList(); renderUpNext();
+}
+
+// Things marked "To watch", in a row above the shelf
+let UPNEXT = [];
+function renderUpNext() {
+  const box = $('#upnext');
+  box.hidden = !UPNEXT.length || hasFilters();
+  if (box.hidden) return;
+  box.innerHTML = `<h3>Up next</h3><div>${UPNEXT.map(it => `<button type="button" data-id="${esc(it.id)}">${thumbHtml(it)}<span class="t">${esc(it.title)}</span></button>`).join('')}</div>`;
+}
+async function loadUpNext() {
+  try { UPNEXT = await api('/api/entries?status=to_watch&limit=12'); cacheSet('upnext', UPNEXT); renderUpNext(); } catch { /* keep what's there */ }
 }
 
 /** Sends a change in the background; on failure, undo() restores the screen and the error is shown. */
@@ -614,21 +758,44 @@ function sync(path, opts, undo, onOk) {
     .catch(err => { undo?.(); toast(`${String(err.message).replace(/[.\s]+$/, '')}. Change undone.`, true); });
 }
 
+/** Every copy of an item that's in memory: the list, Up next and the open page. */
+const copiesOf = id => [ITEMS.get(id), UPNEXT.find(it => it.id === id), E?.entry?.id === id ? E.entry : null].filter(Boolean);
+function applyLocal(id, patch) {
+  const before = copiesOf(id).map(it => [it, Object.fromEntries(Object.keys(patch).map(k => [k, it[k]]))]);
+  const known = before[0]?.[0];
+  const paint = () => {
+    if (ITEMS.has(id)) replaceCard(ITEMS.get(id));
+    if ('status' in patch && known) UPNEXT = known.status === 'to_watch' ? [known, ...UPNEXT.filter(it => it.id !== id)] : UPNEXT.filter(it => it.id !== id);
+    renderUpNext();
+    if (E?.id === id) renderItem();
+  };
+  before.forEach(([it]) => Object.assign(it, patch)); paint();
+  return () => { before.forEach(([it, old]) => Object.assign(it, old)); paint(); };
+}
+/** Changes an item on screen now and on the server in the background. */
+function change(id, patch) {
+  const undo = applyLocal(id, patch);
+  return sync('/api/entries/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(patch) }, undo);
+}
+/** Rating something you meant to watch means you've watched it. */
+function rate(id, n, it = copiesOf(id)[0]) {
+  change(id, { signal_rating: n || null, ...(n && it?.status === 'to_watch' ? { status: 'watched' } : {}) });
+}
+
 function applyMeta(meta) {
   META = meta;
   const caps = META.capabilities || {};
-  $('#btn-sync').hidden = !caps.podcastsSync;
-  $('#btn-connect').hidden = META.mode !== 'cloud';
-  $('#btn-settings').hidden = META.mode !== 'cloud';
-  if (META.mode === 'cloud' && !$('#home-link')) { // logo goes back to the landing page
+  const cloud = META.mode === 'cloud';
+  $('#y-sync').hidden = !caps.podcastsSync;
+  $('#y-shelf').hidden = cloud; // the old "publish a shelf" flow is only for the Mac version
+  document.querySelectorAll('.cloudonly').forEach(el => { el.hidden = !cloud; });
+  if (cloud && !$('#home-link')) { // logo goes back to the landing page
     const h = document.querySelector('header h1');
     h.innerHTML = `<a id="home-link" href="/" style="color:inherit;text-decoration:none;display:flex;align-items:center;gap:10px">${h.innerHTML}</a>`;
   }
-  if (META.mode === 'cloud') $('#btn-connect').textContent = META.user?.has_password ? 'Account' : 'Sign up';
-  const social = !!META.capabilities?.social;
-  $('#btn-shelf').hidden = social || META.mode === 'cloud'; // the old "publish a shelf" flow is only for the Mac version
-  $('#btn-people').hidden = !social;
-  $('#viewtabs').hidden = !social;
+  $('[data-go="people"]').hidden = !caps.social;
+  $('#count').textContent = META.stats.total || '';
+  fillYou();
   const s = META.stats;
   const n = (v, one, many) => `<b>${v || 0}</b> ${v === 1 ? one : many}`;
   $('#stats').innerHTML = [n(s.total, 'item', 'items'), n(s.youtube, 'video', 'videos'), n(s.podcasts, 'episode', 'episodes'),
@@ -651,23 +818,59 @@ async function loadMeta() {
 }
 
 let loadSeq = 0;
-async function loadEntries() {
-  const seq = ++loadSeq;
+function listParams() {
   const p = new URLSearchParams();
   const map = { q: '#q', source: '#f-source', minRating: '#f-rating', model: '#f-model', status: '#f-status', sort: '#f-sort' };
   for (const [k, sel] of Object.entries(map)) { const v = $(sel).value.trim(); if (v) p.set(k, v); }
+  return p;
+}
+// Episodes still waiting for a transcript, wherever they are on the shelf
+const loadPending = () => META.mode === 'cloud' && api('/api/entries?transcript=pending&limit=500').then(resumePending).catch(() => {});
+const resumePending = items => items.filter(i => i.transcript_status === 'pending').forEach(i => transcribe(i.id));
+async function loadEntries() {
+  const seq = ++loadSeq;
+  const p = listParams(), filtered = !!p.toString();
+  const active = FILTERS.filter(sel => $(sel).value).length;
+  $('#btn-filter').textContent = active ? `Filter (${active})` : 'Filter';
+  p.set('limit', PAGE);
   let items;
   try { items = await api('/api/entries?' + p); }
   catch (e) {
+    if (seq !== loadSeq) return;
     // Keep what's on screen (the cached shelf) and just say the refresh failed
     if (document.querySelector('#list .card')) toast('Could not refresh your shelf. Showing the last copy.', true);
     else $('#list').innerHTML = `<div class="empty">Could not load your shelf. Check your connection and reload.</div>`;
     return;
   }
   if (seq !== loadSeq) return; // a newer search already started
-  renderList(items, !!p.toString());
-  items.filter(i => i.transcript_status === 'pending').forEach(i => transcribe(i.id)); // resume any left behind
+  renderList(items, filtered);
+  Object.assign(LIST, { n: items.length, done: items.length < PAGE, busy: false });
+  showMore();
+  resumePending(items);
 }
+function showMore(failed = false) {
+  $('#more').hidden = LIST.done;
+  $('#more').innerHTML = failed ? '<button type="button">Load more</button>' : 'Loading more…';
+  if (!LIST.done && !failed) { MORE.unobserve($('#more')); MORE.observe($('#more')); } // looks again if it's still in view
+}
+async function loadMore() {
+  if (LIST.busy || LIST.done) return;
+  LIST.busy = true;
+  const seq = loadSeq, p = listParams();
+  const from = Math.max(0, LIST.n - 10); // a small overlap, in case items moved since the last page
+  p.set('limit', PAGE); p.set('offset', from);
+  try {
+    const items = await api('/api/entries?' + p);
+    if (seq !== loadSeq) return;
+    const fresh = items.filter(it => !ITEMS.has(it.id));
+    fresh.forEach(it => ITEMS.set(it.id, it));
+    $('#list').insertAdjacentHTML('beforeend', fresh.map(card).join(''));
+    LIST.n = from + items.length; LIST.done = items.length < PAGE; LIST.busy = false;
+    showMore(); resumePending(fresh);
+  } catch { if (seq === loadSeq) { LIST.busy = false; showMore(true); } }
+}
+const MORE = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) loadMore(); }, { rootMargin: '1000px' });
+$('#more').addEventListener('click', e => { if (e.target.closest('button')) loadMore(); });
 
 // Speech-to-text for podcasts: the server waits on Deepgram (about 30s an hour of audio), two at a time.
 const STT = { queue: [], busy: new Set(), running: 0 };
@@ -680,12 +883,20 @@ async function pumpTranscribe() {
     const id = STT.queue.shift(); STT.running++;
     api('/api/transcribe/' + encodeURIComponent(id), { method: 'POST' })
       .then(r => {
-        if (r.status === 'ok') { toast(`Transcript ready: ${r.entry.title}`); loadEntries(); }
-        else if (r.status === 'none') loadEntries();
-        else setTimeout(() => { STT.busy.delete(id); loadEntries(); }, 60000); // another tab is on it
-        if (r.status !== 'running') STT.busy.delete(id);
+        if (r.status === 'running') return setTimeout(() => { STT.busy.delete(id); transcribe(id); }, 60000); // another tab is on it
+        STT.busy.delete(id);
+        applyLocal(id, r.entry);
+        if (E?.id === id) loadItem(id);
+        if (r.status === 'ok') toast(`Transcript ready: ${r.entry.title}`);
       })
-      .catch(err => { STT.busy.delete(id); toast(err.message, true); loadEntries(); })
+      .catch(err => {
+        // Lost signal or a busy server: it's still pending there, so ask again shortly
+        if (err.status !== 502 && err.status !== 404) return setTimeout(() => { STT.busy.delete(id); transcribe(id); }, 30000);
+        STT.busy.delete(id);
+        applyLocal(id, { transcript_status: 'missing' });
+        if (E?.id === id) loadItem(id);
+        toast(err.message, true);
+      })
       .finally(() => { STT.running--; pumpTranscribe(); });
   }
 }
@@ -714,147 +925,299 @@ function sourceBadge(it) {
   const icon = siteIcon(it);
   return `<span class="badge ${esc(it.source)}">${icon ? `<img class="badgefav" src="${esc(icon)}" alt="" referrerpolicy="no-referrer" onerror="iconFail(this)">` : ''}${esc(host || SOURCE_LABEL[it.source] || 'Link')}</span>`;
 }
-function card(it) {
+function thumbHtml(it, extra = '') {
   const thumb = safeUrl(it.thumbnail) || ytThumb(it);
   const icon = thumb ? '' : siteIcon(it);
   const initials = esc((it.creator || it.title || '?').split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase());
-  const flag = it.status === 'to_watch' ? 'To watch' : it.transcript_status === 'missing' ? 'No transcript' : it.transcript_status === 'pending' ? 'Transcribing' : '';
-  const snippet = it.match_snippet ? `<div class="snip">${esc(it.match_snippet).replace(/\[/g, '<mark>').replace(/\]/g, '</mark>')}</div>` : '';
+  return `<span class="thumb" style="display:block">${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`
+    : `<span class="ph">${icon ? `<img class="fav" src="${esc(icon)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="iconFail(this)">` : ''}<span>${initials}</span></span>`}${extra}</span>`;
+}
+const STATUS_NOTE = it => it.status === 'to_watch' ? 'To watch' : it.transcript_status === 'pending' ? 'Transcribing' : '';
+function card(it) {
   if (it._pending) return `<div class="card pending" data-id="${esc(it.id)}" aria-busy="true">
     <div class="thumb"><div class="ph">…</div></div>
-    <div class="cbody"><div class="ctitle">Saving…</div><div class="meta">${esc(it.creator)}, fetching details and transcript</div></div></div>`;
+    <div class="cbody"><div class="ctitle">${esc(it.title)}</div><div class="meta">${esc(it.creator)}</div></div></div>`;
+  const note = STATUS_NOTE(it);
+  const snippet = it.match_snippet && /\[/.test(it.match_snippet) ? `<div class="snip">${esc(it.match_snippet).replace(/\[/g, '<mark>').replace(/\]/g, '</mark>')}</div>` : '';
+  const tags = it.monetization_models || [], tk = it.key_takeaways || [];
   return `<div class="card" data-id="${esc(it.id)}" tabindex="0">
-    <div class="thumb">${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`
-      : `<div class="ph">${icon ? `<img class="fav" src="${esc(icon)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="iconFail(this)">` : ''}<span>${initials}</span></div>`}
-      ${sourceBadge(it)}
-      ${flag ? `<span class="flag">${flag}</span>` : ''}</div>
+    ${thumbHtml(it, sourceBadge(it))}
     <div class="cbody">
       <div class="ctitle">${esc(it.title)}</div>
-      <div class="meta">${[esc(it.creator), fmtDur(it.duration_sec)].filter(Boolean).join(', ')}</div>
-      <div class="meter ${it.signal_rating ? 'rated' : ''}">${barsButtons(it.signal_rating || 0, 'tap')}<span>${it.signal_rating ? LABELS[it.signal_rating] : 'Tap to rate'}</span></div>
-      ${it.monetization_models.length ? `<div class="chips">${it.monetization_models.map(m => `<span class="chip">${esc(m)}</span>`).join('')}</div>` : ''}
-      ${it.key_takeaways.length ? `<div class="tk">${esc(it.key_takeaways[0])}${it.key_takeaways.length > 1 ? ` <span class="meta">+${it.key_takeaways.length - 1}</span>` : ''}</div>` : ''}
+      <div class="meta">${[esc(it.creator), fmtDur(it.duration_sec), note].filter(Boolean).join(', ')}</div>
+      ${it.signal_rating ? `<div class="meter rated">${barsStatic(it.signal_rating)}<span>${LABELS[it.signal_rating]}</span></div>` : barsTouch(0)}
+      ${tags.length ? `<div class="chips">${tags.map(m => `<span class="chip">${esc(m)}</span>`).join('')}</div>` : ''}
+      ${tk.length ? `<div class="tk">${esc(tk[0])}${tk.length > 1 ? ` <span class="meta">+${tk.length - 1}</span>` : ''}</div>` : ''}
       ${snippet}
     </div></div>`;
 }
 
-// ---------- Editor ----------
-function renderRate() {
-  $('#m-rate').innerHTML = barsButtons(draft.rating, 'big') +
-    `<span class="hint">${LABELS[draft.rating]}<small>${draft.rating ? `${draft.rating} of 5 bars` : 'Tap a bar'}<span class="kbd">, or press 1 to 5</span></small></span>`;
+// ---------- Places: Shelf, People, You, and the pages opened from them ----------
+let VIEW = 'shelf';
+const SCROLL = {};
+try { history.scrollRestoration = 'manual'; } catch {}
+function show(v, arg = {}, top = 0) {
+  if (VIEW === 'item' && v !== 'item') closeItem();
+  VIEW = v; document.body.dataset.view = v;
+  document.querySelectorAll('.view').forEach(el => { el.hidden = el.id !== 'v-' + v; });
+  const place = { profile: 'people', item: 'shelf' }[v] || v;
+  document.querySelectorAll('#keys [data-go]').forEach(b => b.dataset.go === place ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  if (v === 'item') openItem(arg);
+  if (v === 'people') loadPeople();
+  if (v === 'profile') loadProfile(arg.handle);
+  if (v === 'you') fillYou();
+  scrollTo(0, top);
+}
+const depth = () => history.state?.d || 0;
+function go(v, arg = {}) {
+  closeSave();
+  if (v === VIEW && !Object.keys(arg).length) return scrollTo({ top: 0, behavior: 'smooth' });
+  SCROLL[VIEW] = scrollY;
+  history.pushState({ v, arg, d: depth() + 1 }, '');
+  show(v, arg);
+}
+const back = () => depth() ? history.back() : show('shelf', {}, SCROLL.shelf || 0);
+window.addEventListener('popstate', () => {
+  if (location.hash.length > 1) return; // a deep link: handleHash takes it
+  const st = history.state || { v: 'shelf' };
+  if (st.v !== VIEW || st.v === 'item' || st.v === 'profile') { SCROLL[VIEW] = scrollY; closeSave(); show(st.v, st.arg, SCROLL[st.v] || 0); }
+});
+$('#keys').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-back]')) return back();
+  if (e.target.closest('[data-opensave]')) return openSave();
+  const p = e.target.closest('.view a[href^="/u/"]');
+  if (p && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); go('profile', { handle: p.getAttribute('href').slice(3) }); }
+});
+
+// ---------- One item ----------
+let E = null; // { id, entry, loaded, tab, paras, re, hit }
+let reader; // paragraphs() and matcher()
+const loadReader = async () => (reader ||= await import('./reader.js?v=1'));
+
+function openItem({ id, q = '' }) {
+  if (E && E.id !== id) closeItem();
+  const known = copiesOf(id)[0];
+  E = { id, entry: { ...(known || { id, title: '', key_takeaways: [], monetization_models: [] }) }, loaded: false, tab: 'transcript', paras: [], hit: 0 };
+  $('#e-q').value = q;
+  $('#e-titleform').hidden = $('#e-paste').hidden = $('#e-desc').hidden = true; $('#e-title').hidden = false;
+  closeMenu(); setState('');
+  renderItem(); fillNotes(); renderText(); showTab('transcript');
+  $('#e-title').focus({ preventScroll: true });
+  loadItem(id, !!q);
+}
+async function loadItem(id, jump = false) {
+  let e;
+  await DRAFTS.busy.get(id); // a note still on its way: read the item after it lands
+  try { [e] = await Promise.all([api('/api/entries/' + encodeURIComponent(id)), loadReader()]); }
+  catch (err) {
+    if (E?.id !== id) return;
+    if (err.status === 404) { toast('That is not on your shelf.', true); return back(); }
+    $('#e-msg').hidden = false; $('#e-msg').textContent = 'Could not load this. Check your connection and open it again.';
+    return;
+  }
+  if (E?.id !== id) return; // moved on
+  // Typing that hasn't reached the server yet wins over the server's copy
+  E.entry = { ...e, ...DRAFTS.all[id] }; E.loaded = true;
+  E.paras = reader.paragraphs(e.transcript);
+  renderItem(); fillNotes(); renderText(jump);
+  // The search matched somewhere else: open Notes if that's where it is
+  if (jump && !E.re) {
+    const notes = [noteText('key_takeaways'), noteText('personal_notes'), noteText('claude_notes')].join('\n');
+    if (reader.matcher($('#e-q').value, notes)) showTab('notes');
+    $('#e-q').value = ''; renderText();
+  }
+}
+function closeItem() { flushDrafts(); E = null; closeMenu(); }
+
+function renderItem() {
+  const e = E.entry, url = safeUrl(e.url);
+  $('#e-title').textContent = e.title;
+  $('#e-meta').textContent = [e.creator, fmtDur(e.duration_sec), e.published_at ? `published ${fmtDate(e.published_at)}` : '', e.watched_at ? `saved ${fmtDate(e.watched_at)}` : ''].filter(Boolean).join(', ');
+  $('#e-open').hidden = !url; if (url) $('#e-open').href = url;
+  $('#e-share').hidden = !url;
+  $('#e-bars').innerHTML = barsTouch(e.signal_rating || 0, 'big');
+  $('#e-label').textContent = e.signal_rating ? LABELS[e.signal_rating] : 'Not rated';
+  $('#e-status').value = e.status || 'watched';
+  $('#e-copy').hidden = E.loaded && !e.transcript;
+  $('[data-do="desc"]').hidden = !String(e.description || '').trim();
+  if (document.activeElement?.id !== 'e-newtag') renderTags();
 }
 function renderTags() {
+  const has = m => (E.entry.monetization_models || []).some(x => x.toLowerCase() === m.toLowerCase());
   const presets = (META.stats?.models || []).map(m => m.model).slice(0, 14); // your own tags, most used first
-  const extras = [...draft.models].filter(m => !presets.some(p => p.toLowerCase() === m.toLowerCase()));
-  $('#m-tags').innerHTML = [...presets, ...extras].map(m =>
-    `<button type="button" data-tag="${esc(m)}" class="${[...draft.models].some(x => x.toLowerCase() === m.toLowerCase()) ? 'on' : ''}">${esc(m)}</button>`).join('') +
-    `<input id="m-newtag" placeholder="New tag, then Enter" maxlength="40" />`;
+  const extras = (E.entry.monetization_models || []).filter(m => !presets.some(p => p.toLowerCase() === m.toLowerCase()));
+  $('#e-tags').innerHTML = [...presets, ...extras].map(m => `<button type="button" data-tag="${esc(m)}" aria-pressed="${has(m)}" class="${has(m) ? 'on' : ''}">${esc(m)}</button>`).join('') +
+    `<input id="e-newtag" placeholder="New tag, then Enter" aria-label="New tag" maxlength="40" enterkeyhint="done" />`;
 }
-function setDirty(v = true) { dirty = v; $('#m-dirty').textContent = v ? 'Unsaved changes' : ''; }
-
-function fillDescription(e) {
-  const d = String(e.description || '').trim();
-  $('#m-ddetails').hidden = !d;
-  $('#m-desc').textContent = d;
+const noteText = f => { const v = E.entry[f]; return Array.isArray(v) ? v.join('\n') : v || ''; };
+function fillNotes() {
+  document.querySelectorAll('#e-notes [data-field]').forEach(el => {
+    el.readOnly = !E.loaded;
+    if (document.activeElement !== el) el.value = noteText(el.dataset.field);
+    el.placeholder = !E.loaded ? 'Loading…' : { key_takeaways: 'What was worth remembering', personal_notes: 'Only you see these', claude_notes: 'Empty. In Claude, ask it to write notes on this.' }[el.dataset.field];
+  });
 }
-async function openItem(id) {
-  const cached = ITEMS.get(id);
-  if (cached) fillModal({ ...cached, transcript: null, personal_notes: null, claude_notes: null, description: null }); // instant
-  let e;
-  try { e = await api('/api/entries/' + encodeURIComponent(id)); }
-  catch (err) {
-    if (!cached) return toast(err.message, true);
-    $('#m-tsummary').textContent = 'Transcript (could not load)';
-    for (const s of ['#m-notes', '#m-cnotes']) $(s).placeholder = 'Could not load. Close and open it again.';
-    return;
-  }
-  if (current && current.id !== id) return; // user moved on
-  if (cached && dirty) { // keep what they've typed; just fill the slow fields
-    current = { ...e };
-    if (!$('#m-notes').value) $('#m-notes').value = e.personal_notes || '';
-    if (!$('#m-cnotes').value) $('#m-cnotes').value = e.claude_notes || '';
-    fillDescription(e);
-    $('#m-transcript').value = e.transcript || '';
-    $('#m-tsummary').textContent = `Transcript (${(e.transcript || '').length.toLocaleString()} chars)`;
-    return;
-  }
-  fillModal(e);
+function showTab(tab) {
+  E.tab = tab;
+  document.querySelectorAll('#e-tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  $('#e-transcript').hidden = tab !== 'transcript'; $('#e-notes').hidden = tab !== 'notes';
 }
 
-function fillModal(e) {
-  const loading = e.transcript === null;
-  current = e;
-  draft = { rating: e.signal_rating || 0, models: new Set(e.monetization_models) };
-  $('#m-title').value = e.title;
-  const url = safeUrl(e.url);
-  $('#m-meta').innerHTML = [esc(e.creator), SOURCE_LABEL[e.source] || 'Link', fmtDur(e.duration_sec),
-    e.published_at ? `published ${fmtDate(e.published_at)}` : '', `saved ${fmtDate(e.watched_at)}`, url ? `<a href="${esc(url)}" target="_blank" rel="noopener">Open ↗</a>` : ''].filter(Boolean).join(', ');
-  $('#m-warn').innerHTML = loading ? '' : e.transcript_status === 'missing'
-    ? `<div class="warnbox">No transcript yet. ${e.source === 'youtube' ? 'YouTube didn\'t hand one over. Paste one below, or save the video from desktop Chrome with the extension.' : 'Paste one below if you have it.'}</div>`
-    : e.transcript_status === 'pending' ? '<div class="meta" style="margin-top:6px">Transcribing. Ready in a minute or two.</div>'
-    : e.transcript_status === 'description' ? '<div class="meta" style="margin-top:6px">This is the episode description. Paste a transcript below if you have one.</div>' : '';
-  $('#m-status').value = e.status || 'watched';
-  $('#m-takeaways').value = (e.key_takeaways || []).join('\n');
-  $('#m-notes').value = e.personal_notes || '';
-  $('#m-notes').placeholder = loading ? 'Loading…' : 'Only you see these';
-  $('#m-cnotes').value = e.claude_notes || '';
-  $('#m-cnotes').placeholder = loading ? 'Loading…' : 'Empty. In Claude, ask it to write notes on this.';
-  fillDescription(e);
-  $('#m-transcript').value = e.transcript || '';
-  $('#m-tsummary').textContent = loading ? 'Transcript (loading…)' : `Transcript (${(e.transcript || '').length.toLocaleString()} chars)`;
-  if (!$('#modal').classList.contains('open')) {
-    $('#m-tdetails').open = false;
-    $('#modal').classList.add('open');
-    document.body.style.overflow = 'hidden';
-  }
-  renderRate(); renderTags(); setDirty(false);
+/** Draws the transcript with found words lit. jump: scroll to the current match. */
+function renderText(jump = false) {
+  const e = E.entry, has = !!E.paras.length;
+  $('#e-find').hidden = !has;
+  const msg = !E.loaded ? 'Loading…' : has ? '' : e.transcript_status === 'pending' ? 'Transcribing. Ready in a minute or two.'
+    : e.source === 'youtube' ? 'No transcript for this video.' : 'No transcript.';
+  $('#e-msg').textContent = msg; $('#e-msg').hidden = !msg;
+  if (E.loaded && !has) { $('#e-paste').hidden = e.transcript_status === 'pending'; $('#e-pastecancel').hidden = true; showDesc(true); }
+  E.re = has ? reader.matcher($('#e-q').value, E.paras.join('\n')) : null;
+  $('#e-text').innerHTML = E.paras.map(p => {
+    if (!E.re) return `<p>${esc(p)}</p>`;
+    let out = '', at = 0;
+    for (const m of p.matchAll(E.re)) { out += esc(p.slice(at, m.index)) + `<mark>${esc(m[0])}</mark>`; at = m.index + m[0].length; }
+    return `<p>${out}${esc(p.slice(at))}</p>`;
+  }).join('');
+  E.hit = 0; markHit(jump);
+}
+function markHit(jump = true) {
+  const marks = $('#e-text').querySelectorAll('mark');
+  $('#e-prev').hidden = $('#e-next').hidden = marks.length < 2;
+  $('#e-hits').textContent = marks.length ? `${E.hit + 1} of ${marks.length}` : $('#e-q').value.trim().length > 1 ? 'None' : '';
+  $('#e-text').querySelector('mark.now')?.classList.remove('now');
+  const m = marks[E.hit]; if (!m) return;
+  m.classList.add('now');
+  if (jump) m.scrollIntoView({ block: 'center' });
+}
+function stepHit(by) {
+  const n = $('#e-text').querySelectorAll('mark').length; if (!n) return;
+  E.hit = (E.hit + by + n) % n; markHit();
+}
+function showDesc(on) {
+  const d = String(E.entry.description || '').trim();
+  $('#e-desc').textContent = d; $('#e-desc').hidden = !on || !d;
 }
 
-function closeModal(el, force = false) {
-  if (el.id === 'modal' && dirty && !force && !confirm('Discard unsaved changes?')) return;
+let findTimer;
+$('#e-q').addEventListener('input', () => { clearTimeout(findTimer); findTimer = setTimeout(() => E && renderText(true), 150); });
+$('#e-q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); stepHit(e.shiftKey ? -1 : 1); } });
+$('#e-prev').addEventListener('click', () => stepHit(-1));
+$('#e-next').addEventListener('click', () => stepHit(1));
+$('#e-tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); });
+$('#e-bars').addEventListener('click', e => {
+  const b = e.target.closest('[data-star]'); if (!b) return;
+  const n = Number(b.dataset.star); rate(E.id, E.entry.signal_rating === n ? 0 : n); // the same bar again clears it
+});
+$('#e-status').addEventListener('change', e => change(E.id, { status: e.target.value }));
+const setTags = tags => { change(E.id, { monetization_models: tags }); renderTags(); };
+$('#e-tags').addEventListener('click', e => {
+  const t = e.target.closest('[data-tag]')?.dataset.tag; if (!t || !E.loaded) return;
+  const now = E.entry.monetization_models || [], without = now.filter(x => x.toLowerCase() !== t.toLowerCase());
+  setTags(without.length < now.length ? without : [...now, t]);
+});
+$('#e-tags').addEventListener('keydown', e => {
+  if (e.target.id !== 'e-newtag' || e.key !== 'Enter') return;
+  e.preventDefault();
+  const v = e.target.value.replace(/\s+/g, ' ').trim(), now = E.entry.monetization_models || [];
+  if (v && E.loaded && !now.some(x => x.toLowerCase() === v.toLowerCase())) { setTags([...now, v]); $('#e-newtag').focus(); }
+});
+
+function closeMenu() { $('#e-menubox').hidden = true; $('#e-menu').setAttribute('aria-expanded', 'false'); }
+$('#e-menu').addEventListener('click', () => { const open = $('#e-menubox').hidden; $('#e-menubox').hidden = !open; $('#e-menu').setAttribute('aria-expanded', open); });
+document.addEventListener('click', e => { if (!e.target.closest('#e-menu, #e-menubox')) closeMenu(); });
+$('#e-menubox').addEventListener('click', e => {
+  const what = e.target.closest('[data-do]')?.dataset.do; if (!what) return;
+  closeMenu();
+  if (what === 'delete') return deleteItem();
+  if (!E.loaded) return toast('Still loading. Try again in a moment.');
+  if (what === 'title') { $('#e-title').hidden = true; $('#e-titleform').hidden = false; const i = $('#e-titleform input'); i.value = E.entry.title; i.focus(); }
+  if (what === 'desc') { showTab('transcript'); showDesc($('#e-desc').hidden); }
+  if (what === 'transcript') { showTab('transcript'); $('#e-paste').hidden = false; $('#e-pastecancel').hidden = !E.paras.length; $('#e-paste textarea').value = E.entry.transcript || ''; $('#e-text').innerHTML = ''; $('#e-find').hidden = true; $('#e-paste textarea').focus(); }
+});
+$('#e-titleform').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = $('#e-titleform input').value.trim();
+  $('#e-title').hidden = false; $('#e-titleform').hidden = true;
+  if (v && v !== E.entry.title) change(E.id, { title: v });
+});
+$('#e-paste').addEventListener('submit', e => {
+  e.preventDefault();
+  const id = E.id, v = $('#e-paste textarea').value.trim(), was = { transcript: E.entry.transcript || '', transcript_status: E.entry.transcript_status };
+  const put = t => { if (E?.id !== id) return; Object.assign(E.entry, t); E.paras = reader.paragraphs(t.transcript); $('#e-paste').hidden = true; renderItem(); renderText(); };
+  if (v === was.transcript) return put(was);
+  put({ transcript: v, transcript_status: v ? 'ok' : 'missing' });
+  setState('Saving…');
+  sync('/api/entries/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ transcript: v }) },
+    () => { put(was); if (E?.id === id) { $('#e-paste').hidden = false; $('#e-paste textarea').value = v; setState(''); } }, // the text isn't lost
+    () => { if (E?.id === id) setState('Saved'); });
+});
+$('#e-pastecancel').addEventListener('click', () => { $('#e-paste').hidden = true; renderText(); });
+$('#e-copy').addEventListener('click', async () => {
+  if (!E?.entry.transcript) return toast(E?.loaded ? 'No transcript to copy' : 'Still loading. Try again in a moment.', true);
+  try { await navigator.clipboard.writeText(`${E.entry.title}\n\n${E.entry.transcript}`); toast('Transcript copied'); } catch { toast('Copy failed', true); }
+});
+async function shareLink(title, url) {
+  if (navigator.share) { try { await navigator.share({ title, url }); } catch {} return; }
+  try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { toast('Copy failed', true); }
+}
+$('#e-share').addEventListener('click', () => shareLink(E.entry.title, E.entry.url));
+
+function deleteItem() {
+  const { id, entry } = E;
+  if (!confirm(`Delete "${entry.title}"? This cannot be undone.`)) return;
+  delete DRAFTS.all[id]; saveDrafts();
+  removeItem(id); back(); toast('Deleted');
+  sync('/api/entries/' + encodeURIComponent(id), { method: 'DELETE' }, () => { loadEntries(); loadUpNext(); });
+}
+
+// Notes save themselves. Each edit is kept on this device until the server has it, so nothing typed is lost.
+const DRAFTS = { all: {}, busy: new Map(), timer: null }; // busy: id to the save in progress
+const saveDrafts = () => { try { localStorage.setItem(DRAFT_KEY(), JSON.stringify(DRAFTS.all)); } catch {} };
+const loadDrafts = () => { try { DRAFTS.all = { ...JSON.parse(localStorage.getItem(DRAFT_KEY()) || '{}'), ...DRAFTS.all }; } catch {} };
+const setState = text => { $('#e-state').textContent = text; };
+const asLines = v => String(v).split('\n').map(t => t.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
+$('#e-notes').addEventListener('input', e => {
+  const f = e.target.dataset.field; if (!f || !E?.loaded) return;
+  (DRAFTS.all[E.id] ||= {})[f] = e.target.value; saveDrafts();
+  E.entry[f] = e.target.value;
+  setState('Saving…');
+  clearTimeout(DRAFTS.timer); DRAFTS.timer = setTimeout(flushDrafts, 700);
+});
+function flushDrafts(leaving = false) {
+  clearTimeout(DRAFTS.timer);
+  return Promise.all(Object.keys(DRAFTS.all).map(id => flushDraft(id, leaving === true)));
+}
+function flushDraft(id, leaving) {
+  if (!DRAFTS.busy.has(id)) DRAFTS.busy.set(id, sendDraft(id, leaving).finally(() => DRAFTS.busy.delete(id)));
+  return DRAFTS.busy.get(id);
+}
+async function sendDraft(id, leaving) {
+  const sent = { ...DRAFTS.all[id] }, all = DRAFTS.all;
+  const path = '/api/entries/' + encodeURIComponent(id);
+  try {
+    await api(path, { method: 'PATCH', body: JSON.stringify(sent), ...(leaving ? { keepalive: true } : {}) });
+    for (const k in sent) if (all[id]?.[k] === sent[k]) delete all[id][k];
+    if (all[id] && !Object.keys(all[id]).length) delete all[id];
+    if ('key_takeaways' in sent && ITEMS.has(id)) { ITEMS.get(id).key_takeaways = asLines(sent.key_takeaways); replaceCard(ITEMS.get(id)); }
+    if (E?.id === id) setState(all[id] ? 'Saving…' : 'Saved');
+    if (all[id]) DRAFTS.timer = setTimeout(flushDrafts, 300); // typed more while that was on its way
+  } catch (err) {
+    if (err.switched) { DRAFTS.all = {}; return; } // signed out elsewhere: this is another shelf now, so keep them stored for the next login
+    if (err.status === 404) delete all[id]; // the item is gone
+    else {
+      if (E?.id === id) setState('Not saved yet. Trying again.');
+      clearTimeout(DRAFTS.timer); DRAFTS.timer = setTimeout(flushDrafts, 8000);
+    }
+  }
+  saveDrafts();
+}
+window.addEventListener('pagehide', () => flushDrafts(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushDrafts(true); });
+
+function closeModal(el) {
   el.classList.remove('open');
   if (!document.querySelector('.modal.open')) document.body.style.overflow = '';
-  if (el.id === 'modal') { current = null; setDirty(false); }
-}
-
-async function saveItem() {
-  if (!current) return;
-  const patch = {
-    title: $('#m-title').value,
-    signal_rating: draft.rating || null,
-    monetization_models: [...draft.models],
-    key_takeaways: $('#m-takeaways').value,
-    personal_notes: $('#m-notes').value,
-    claude_notes: $('#m-cnotes').value,
-    status: $('#m-status').value
-  };
-  if (current.transcript === null) { delete patch.personal_notes; delete patch.claude_notes; } // notes hadn't loaded: don't overwrite them
-  else if (patch.claude_notes === (current.claude_notes || '')) delete patch.claude_notes;
-  else if ($('#m-transcript').value !== (current.transcript || '')) patch.transcript = $('#m-transcript').value;
-  const id = current.id;
-  const before = ITEMS.get(id) ? { ...ITEMS.get(id) } : null;
-  if (before) {
-    const it = ITEMS.get(id);
-    Object.assign(it, {
-      title: patch.title.trim() || it.title, signal_rating: patch.signal_rating, monetization_models: patch.monetization_models,
-      key_takeaways: patch.key_takeaways.split('\n').map(t => t.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean), status: patch.status
-    });
-    replaceCard(it);
-  }
-  setDirty(false); closeModal($('#modal'), true); toast('Saved');
-  sync('/api/entries/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(patch) },
-    () => { if (before) { ITEMS.set(id, before); replaceCard(before); } },
-    r => { if (r?.entry && ITEMS.has(id)) { ITEMS.set(id, { ...ITEMS.get(id), ...r.entry }); replaceCard(ITEMS.get(id)); } });
-}
-
-async function deleteItem() {
-  if (!current || !confirm(`Delete "${current.title}"? This cannot be undone.`)) return;
-  const id = current.id;
-  closeModal($('#modal'), true);
-  document.querySelector(`.card[data-id="${CSS.escape(id)}"]`)?.remove();
-  ITEMS.delete(id);
-  toast('Deleted');
-  sync('/api/entries/' + encodeURIComponent(id), { method: 'DELETE' }, () => loadEntries());
 }
 
 // ---------- Shelf ----------
@@ -899,60 +1262,54 @@ async function publish() {
 // ---------- Wiring ----------
 let qTimer;
 $('#q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(loadEntries, 180); });
-['#f-source', '#f-rating', '#f-model', '#f-status', '#f-sort'].forEach(s => $(s).addEventListener('change', loadEntries));
+FILTERS.forEach(s => $(s).addEventListener('change', loadEntries));
+$('#btn-filter').addEventListener('click', () => {
+  const open = $('#filters').hidden;
+  $('#filters').hidden = !open; $('#btn-filter').setAttribute('aria-expanded', open); $('#btn-filter').classList.toggle('on', open);
+});
 
-$('#list').addEventListener('click', async e => {
-  const c = e.target.closest('.card'); if (!c) return;
-  const bar = e.target.closest('.bars button');
-  if (!bar) return openItem(c.dataset.id);
-  // Rate straight from the list
-  const it = ITEMS.get(c.dataset.id); if (!it) return;
-  const n = Number(bar.dataset.star), prev = it.signal_rating, next = prev === n ? null : n;
-  it.signal_rating = next;
-  replaceCard(it);
-  sync('/api/entries/' + encodeURIComponent(it.id), { method: 'PATCH', body: JSON.stringify({ signal_rating: next }) },
-    () => { it.signal_rating = prev; replaceCard(it); });
+$('#list').addEventListener('click', e => {
+  const c = e.target.closest('.card'); if (!c || c.classList.contains('pending')) return;
+  const bar = e.target.closest('[data-star]'), id = c.dataset.id;
+  if (!bar) return go('item', { id, q: $('#q').value.trim() });
+  const status = ITEMS.get(id)?.status;
+  rate(id, Number(bar.dataset.star));
+  toast(LABELS[bar.dataset.star], false, { label: 'Undo', fn: () => change(id, { signal_rating: null, status }) });
 });
-$('#list').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('card')) openItem(e.target.dataset.id); });
-
-$('#m-rate').addEventListener('click', e => {
-  const b = e.target.closest('[data-star]'); if (!b) return;
-  const n = Number(b.dataset.star); draft.rating = draft.rating === n ? 0 : n; renderRate(); setDirty();
-});
-$('#m-tags').addEventListener('click', e => {
-  const b = e.target.closest('[data-tag]'); if (!b) return;
-  const t = b.dataset.tag, existing = [...draft.models].find(x => x.toLowerCase() === t.toLowerCase());
-  existing ? draft.models.delete(existing) : draft.models.add(t); renderTags(); setDirty();
-});
-$('#m-tags').addEventListener('keydown', e => {
-  if (e.target.id !== 'm-newtag' || e.key !== 'Enter') return;
-  e.preventDefault();
-  const v = e.target.value.replace(/\s+/g, ' ').trim();
-  if (v && ![...draft.models].some(x => x.toLowerCase() === v.toLowerCase())) { draft.models.add(v); renderTags(); setDirty(); }
-  $('#m-newtag').focus();
-});
-['#m-title', '#m-takeaways', '#m-notes', '#m-cnotes', '#m-transcript'].forEach(s => $(s).addEventListener('input', () => setDirty()));
-$('#m-status').addEventListener('change', () => setDirty());
-$('#m-save').addEventListener('click', saveItem);
-$('#m-delete').addEventListener('click', deleteItem);
+$('#list').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('card')) e.target.click(); });
+$('#upnext').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) go('item', { id: b.dataset.id }); });
 
 document.querySelectorAll('.modal').forEach(m => {
   m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) closeModal(m); });
 });
 document.addEventListener('keydown', e => {
   const open = document.querySelector('.modal.open');
-  if (!open) return;
-  if (e.key === 'Escape') return closeModal(open);
-  if (open.id !== 'modal') return;
-  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); return saveItem(); }
   const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
-  if (!typing && /^[0-5]$/.test(e.key)) { draft.rating = Number(e.key); renderRate(); setDirty(); }
+  if (e.key === 'Escape') {
+    if (open) return closeModal(open);
+    if ($('#savebox').classList.contains('open')) return closeSave();
+    if (VIEW === 'item' && !typing) return back();
+  }
+  if (!open && VIEW === 'item' && E?.loaded && !typing && !e.metaKey && !e.ctrlKey && /^[0-5]$/.test(e.key)) rate(E.id, Number(e.key));
 });
-window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 // The add box: a link saves straight away, anything else searches podcasts.
 const looksLikeLink = v => /^(https?:\/\/|www\.)/i.test(v) || /^[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(v);
 const ADD = { seq: 0, timer: null, shows: [], eps: [], show: null };
+function openSave() {
+  if (innerWidth > 640 && VIEW !== 'shelf') go('shelf');
+  $('#savebox').classList.toggle('open', innerWidth <= 640);
+  $('#addurl').focus();
+}
+function closeSave() { $('#savebox').classList.remove('open'); closeAddPick(); }
+$('#save-close').addEventListener('click', closeSave);
+$('#btn-paste').addEventListener('click', async () => {
+  let text = '';
+  try { text = (await navigator.clipboard.readText()).trim(); } catch { return $('#addurl').focus(); }
+  if (!text) return toast('Nothing to paste. Copy a link first.');
+  $('#addurl').value = text;
+  $('#addform').requestSubmit();
+});
 function closeAddPick() { $('#addpick').hidden = true; $('#addpick').innerHTML = ''; ADD.show = null; }
 function addPickHtml(html) { $('#addpick').innerHTML = html; $('#addpick').hidden = false; }
 async function addSearch(q) {
@@ -994,23 +1351,23 @@ $('#addurl').addEventListener('keydown', e => { if (e.key === 'Escape') closeAdd
 $('#addpick').addEventListener('click', e => {
   if (e.target.closest('[data-addback]')) { const v = $('#addurl').value.trim(); return v.length >= 3 ? addSearch(v) : closeAddPick(); }
   const sh = e.target.closest('[data-show]'); if (sh) return addOpenShow(ADD.shows[+sh.dataset.show]);
-  const ep = e.target.closest('[data-ep]'); if (ep) { const it = ADD.eps[+ep.dataset.ep]; $('#addurl').value = ''; closeAddPick(); return addEpisode(it); }
+  const ep = e.target.closest('[data-ep]'); if (ep) { const it = ADD.eps[+ep.dataset.ep]; $('#addurl').value = ''; saveEpisode(it); }
 });
 $('#addpick').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.closest('.opt')?.click(); });
-document.addEventListener('click', e => { if (!e.target.closest('.addwrap')) closeAddPick(); });
+document.addEventListener('click', e => { if (e.target.isConnected && !e.target.closest('.addwrap')) closeAddPick(); if (e.target === $('#savebox') && e.clientY > $('#savebox').getBoundingClientRect().bottom) closeSave(); });
 
-async function savePodcastEpisode(i, status) {
+async function savePodcastEpisode(i) {
   return api('/api/ingest', { method: 'POST', body: JSON.stringify({
     id: i.id, source: 'apple_podcasts', title: i.title, creator: i.creator, url: i.url, duration_sec: i.duration_sec,
-    watched_at: i.watched_at, published_at: i.published_at, thumbnail: i.thumbnail, description: i.description, status,
+    watched_at: i.watched_at, published_at: i.published_at, thumbnail: i.thumbnail, description: i.description,
     feed_url: i.feed_url, episode_guid: i.episode_guid, enclosure_url: i.enclosure_url }) });
 }
 // Spotify episode links: Spotify keeps the audio, so find the same episode in the podcast directory
 // (matched on episode and show names). The card still opens in Spotify. No match: saved as a plain link.
 const normTitle = t => String(t || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, ' ').trim();
-async function addSpotifyLink(url) {
-  let sp; try { sp = new URL(url); } catch { return false; }
-  if (sp.hostname !== 'open.spotify.com' || !/\/episode\//.test(sp.pathname)) return false;
+async function spotifyEpisode(url) {
+  let sp; try { sp = new URL(url); } catch { return null; }
+  if (sp.hostname !== 'open.spotify.com' || !/\/episode\//.test(sp.pathname)) return null;
   try {
     const info = await api('/api/spotify-episode?url=' + encodeURIComponent(url));
     const want = normTitle(info.title), show = normTitle(info.show);
@@ -1023,79 +1380,109 @@ async function addSpotifyLink(url) {
         || eps.find(r => sameShow(r) && (normTitle(r.trackName).includes(want) || want.includes(normTitle(r.trackName))));
       if (match) break;
     }
-    if (!match) return false;
+    if (!match) return null;
     let feed = match.feedUrl;
     if (!feed && match.collectionId) feed = showOf(await itunesJsonp('/lookup', { id: String(match.collectionId) }))?.feedUrl;
     const it = mapEpisode(match, feed);
-    addEpisode({ ...it, url, thumbnail: it.thumbnail || info.image || null });
-    return true;
-  } catch { return false; }
+    return { ...it, url, thumbnail: it.thumbnail || info.image || null };
+  } catch { return null; }
 }
 
 // Apple Podcasts links: look the episode up here (Apple blocks our server) so it gets its audio and transcript.
-// Returns true when handled; otherwise the link goes to the server like any other.
-async function addAppleLink(url) {
+async function appleEpisode(url) {
   const apple = appleIds(url);
-  if (!apple) return false;
+  if (!apple?.episode) return null;
   try {
-    const eps = await podEpisodes(apple.show, 200);
-    const ep = apple.episode && (eps.find(x => x.id === `pod_apple_${apple.episode}`) || await podEpisode(apple.show, apple.episode));
-    if (ep) { addEpisode(ep); return true; }
-    if (!apple.episode && eps.length) { // a show link: pick the episode
-      ADD.shows = [{ id: apple.show, title: eps[0].creator }];
-      addOpenShow(ADD.shows[0]); return true;
-    }
-  } catch { /* fall back to the server */ }
-  return false;
+    return (await podEpisodes(apple.show, 200)).find(x => x.id === `pod_apple_${apple.episode}`) || await podEpisode(apple.show, apple.episode);
+  } catch { return null; }
 }
-async function addEpisode(it) {
-  const tmp = `pending_${Date.now()}`;
-  document.querySelector('#list .empty')?.remove();
-  $('#list').insertAdjacentHTML('afterbegin', card({ id: tmp, title: it.title, creator: it.creator, source: 'apple_podcasts', thumbnail: it.thumbnail,
-    monetization_models: [], key_takeaways: [], signal_rating: null, watched_at: new Date().toISOString(), _pending: true }));
-  try {
-    const r = await savePodcastEpisode(it, $('#addstatus').value);
-    document.querySelector(`.card[data-id="${tmp}"]`)?.remove();
-    document.querySelector(`.card[data-id="${CSS.escape(r.entry.id)}"]`)?.remove();
-    ITEMS.set(r.entry.id, r.entry);
-    $('#list').insertAdjacentHTML('afterbegin', card(r.entry));
-    if (!hasFilters()) cacheSet('entries', [r.entry, ...[...ITEMS.values()].filter(i => i.id !== r.entry.id)].slice(0, 200));
-    toast(r.entry.transcript_status === 'ok' ? 'Saved, with transcript' : r.entry.transcript_status === 'pending' ? 'Saved. Transcribing now.' : 'Saved');
-    refreshMetaSoon();
-    if (r.entry.transcript_status === 'pending') transcribe(r.entry.id);
-  } catch (err) {
-    document.querySelector(`.card[data-id="${tmp}"]`)?.remove();
-    toast(err.message, true);
-  }
+/** Saves any link: podcast episodes with their audio and transcript, everything else through the server. */
+async function saveUrl(url) {
+  const ep = await appleEpisode(url) || await spotifyEpisode(url);
+  return ep ? savePodcastEpisode(ep) : api('/api/ingest-url', { method: 'POST', body: JSON.stringify({ url }) });
 }
 
-$('#addform').addEventListener('submit', async e => {
+/** Shows the save at once, asks for a rating while it finishes, then puts the real card in its place. */
+async function runSave(placeholder, doSave, onFail) {
+  closeSave();
+  if (VIEW !== 'shelf') go('shelf'); else scrollTo(0, 0);
+  const tmp = `pending_${Date.now()}_${Math.random()}`;
+  document.querySelector('#list .empty')?.remove();
+  $('#list').insertAdjacentHTML('afterbegin', card({ ...placeholder, id: tmp, _pending: true }));
+  const done = () => document.querySelector(`.card[data-id="${CSS.escape(tmp)}"]`)?.remove();
+  const j = justStart();
+  try {
+    const r = await doSave();
+    done();
+    document.querySelector(`#list .card[data-id="${CSS.escape(r.entry.id)}"]`)?.remove(); // re-saved: move to top
+    if (!ITEMS.has(r.entry.id)) LIST.n++;
+    ITEMS = new Map([[r.entry.id, r.entry], ...[...ITEMS].filter(([id]) => id !== r.entry.id)]);
+    $('#list').insertAdjacentHTML('afterbegin', card(r.entry));
+    cacheList(); refreshMetaSoon();
+    UPNEXT = UPNEXT.filter(it => it.id !== r.entry.id || r.entry.status === 'to_watch'); renderUpNext();
+    justDone(j, r);
+    if (r.entry.transcript_status === 'pending') transcribe(r.entry.id);
+  } catch (err) {
+    done(); justFail(j);
+    if (!ITEMS.size) renderList([]);
+    toast(err.message, true); onFail?.();
+  }
+}
+const saveEpisode = ep => runSave(ep, () => savePodcastEpisode(ep));
+function saveLink(url) {
+  let host = url; try { host = new URL(/^https?:/i.test(url) ? url : `https://${url}`).hostname.replace(/^www\./, ''); } catch {}
+  return runSave({ title: 'Saving…', creator: host }, () => saveUrl(url), () => { if (!$('#addurl').value) $('#addurl').value = url; openSave(); }); // give the link back
+}
+
+// The bar that appears after saving. You can rate before the save has finished; it's applied when it has.
+let J = null; // { id, rating, status }
+let justTimer;
+const closeJust = () => { clearTimeout(justTimer); $('#just').hidden = true; J = null; };
+const closeJustIn = ms => { clearTimeout(justTimer); justTimer = setTimeout(closeJust, ms); };
+function drawJust(title) {
+  if (title) $('#j-title').textContent = title;
+  $('#j-bars').innerHTML = barsTouch(J.rating);
+  $('#j-later').hidden = !!J.rating;
+}
+function justStart() {
+  clearTimeout(justTimer);
+  J = { id: null, entry: null, rating: 0, status: null };
+  $('#just').hidden = false; drawJust('Saving. How was it?');
+  return J;
+}
+function justDone(j, r) {
+  j.id = r.entry.id; j.entry = r.entry;
+  const chose = j.rating || j.status;
+  if (j.rating) rate(j.id, j.rating, r.entry); else if (j.status) change(j.id, { status: j.status });
+  if (r.notice) toast(r.notice);
+  if (J !== j) return;
+  if (chose) { drawJust(j.rating ? LABELS[j.rating] : 'Saved for later'); return closeJustIn(1500); }
+  j.rating = r.entry.signal_rating || 0; // saved before: show what you gave it
+  drawJust(j.rating ? 'Already on your shelf' : 'Saved. How was it?');
+  closeJustIn(12000);
+}
+function justFail(j) { if (J === j) closeJust(); }
+$('#j-close').addEventListener('click', closeJust);
+$('#j-bars').addEventListener('click', e => {
+  const b = e.target.closest('[data-star]'); if (!b || !J) return;
+  J.rating = Number(b.dataset.star); J.status = null;
+  drawJust(LABELS[J.rating]);
+  if (J.id) { rate(J.id, J.rating, J.entry); closeJustIn(1500); }
+});
+$('#j-later').addEventListener('click', () => {
+  J.status = 'to_watch'; drawJust('Saved for later');
+  if (J.id) { change(J.id, { status: 'to_watch' }); closeJustIn(1500); }
+});
+
+$('#addform').addEventListener('submit', e => {
   e.preventDefault();
   const url = $('#addurl').value.trim(); if (!url) return;
-  if (!looksLikeLink(url)) { clearTimeout(ADD.timer); if (url.length >= 2) addSearch(url); return; }
-  closeAddPick();
-  if (await addAppleLink(url) || await addSpotifyLink(url)) { $('#addurl').value = ''; return; }
+  clearTimeout(ADD.timer);
+  if (!looksLikeLink(url)) { if (url.length >= 2) addSearch(url); return; }
+  const apple = appleIds(url);
+  if (apple && !apple.episode) return addOpenShow({ id: apple.show, title: 'Pick an episode' }); // a show, not an episode
   $('#addurl').value = ''; // ready for the next link straight away
-  const tmp = `pending_${Date.now()}`;
-  let host = url; try { host = new URL(/^https?:/i.test(url) ? url : `https://${url}`).hostname.replace(/^www\./, ''); } catch {}
-  const placeholder = { id: tmp, title: 'Saving…', creator: host, source: /youtu/.test(host) ? 'youtube' : 'web',
-    monetization_models: [], key_takeaways: [], signal_rating: null, watched_at: new Date().toISOString(), _pending: true };
-  document.querySelector('#list .empty')?.remove();
-  $('#list').insertAdjacentHTML('afterbegin', card(placeholder));
-  try {
-    const r = await api('/api/ingest-url', { method: 'POST', body: JSON.stringify({ url, status: $('#addstatus').value }) });
-    document.querySelector(`.card[data-id="${tmp}"]`)?.remove();
-    document.querySelector(`.card[data-id="${CSS.escape(r.entry.id)}"]`)?.remove(); // re-saved: move to top
-    ITEMS.set(r.entry.id, r.entry);
-    $('#list').insertAdjacentHTML('afterbegin', card(r.entry));
-    if (!hasFilters()) cacheSet('entries', [r.entry, ...[...ITEMS.values()].filter(i => i.id !== r.entry.id)].slice(0, 200));
-    toast(r.entry.transcript_chars ? `Saved, with transcript` : r.message || 'Saved');
-    refreshMetaSoon();
-  } catch (err) {
-    document.querySelector(`.card[data-id="${tmp}"]`)?.remove();
-    if (!$('#addurl').value) $('#addurl').value = url; // give the link back
-    toast(err.message, true);
-  }
+  saveLink(url);
 });
 
 $('#btn-sync').addEventListener('click', async e => {
@@ -1153,9 +1540,18 @@ $('#a-pass').addEventListener('click', e => {
   if (a) { e.preventDefault(); passMode(a.dataset.passmode); }
 });
 $('#a-usepass-link').addEventListener('click', e => { e.preventDefault(); $('#a-usepass').hidden = true; $('#a-pass').hidden = false; $('#su-handle').focus(); });
-$('#btn-connect').addEventListener('click', () => openAccount());
-function openSettings() {
-  const hasAccount = !!META.user?.has_password;
+document.addEventListener('click', e => { const b = e.target.closest('[data-account]'); if (b) openAccount(b.dataset.account === 'login'); });
+function fillYou() {
+  if (META.mode !== 'cloud') return;
+  const u = META.user || {}, hasAccount = !!u.has_password, social = !!META.capabilities?.social;
+  $('#y-guest').hidden = hasAccount; $('#y-user').hidden = $('#y-logout').hidden = !hasAccount;
+  $('#y-name').textContent = u.display_name || (u.handle ? '@' + u.handle : '');
+  const f = META.follow || {};
+  $('#y-counts').textContent = [u.display_name && u.handle ? '@' + u.handle : '', social ? `${f.followers || 0} follower${f.followers === 1 ? '' : 's'}, ${f.following || 0} following` : ''].filter(Boolean).join(', ');
+  $('#y-social').hidden = !social;
+  $('#y-public').checked = !u.is_private;
+  $('#y-share').hidden = !!u.is_private || !u.handle;
+  if (u.handle) $('#y-postx').href = 'https://twitter.com/intent/tweet?' + new URLSearchParams({ text: "What I've been watching and listening to:", url: `${location.origin}/u/${u.handle}` });
   $('#a-synctext').textContent = hasAccount ? 'Opens your shelf without a password. Keep it private.' : 'The only way back to this shelf until you sign up. Keep it private.';
   $('#c-sync-copy').dataset.copytext = META.syncUrl || '';
   $('#c-shortcut-copy').dataset.copytext = META.shortcutUrl || '';
@@ -1170,9 +1566,14 @@ function openSettings() {
   $('#c-ext-text').textContent = ext ? 'Installed. Connect it to this shelf.' : 'Saves videos and podcast episodes as you watch.';
   $('#c-shortcut-install').hidden = !META.shortcutInstallUrl;
   $('#sc-manual').hidden = !!META.shortcutInstallUrl;
-  $('#settings').classList.add('open'); document.body.style.overflow = 'hidden';
 }
-$('#btn-settings').addEventListener('click', openSettings);
+$('#y-public').addEventListener('change', e => {
+  const before = META.user.is_private, is_private = !e.target.checked;
+  META.user.is_private = is_private; fillYou();
+  sync('/api/me', { method: 'PUT', body: JSON.stringify({ is_private }) }, () => { META.user.is_private = before; fillYou(); });
+});
+$('#y-view').addEventListener('click', () => go('profile', { handle: META.user.handle }));
+$('#y-shareprofile').addEventListener('click', () => shareLink('My Signal Shelf', `${location.origin}/u/${META.user.handle}`));
 
 // Chrome extension: hand it this shelf's key through its helper script on this page (no copy and paste)
 function connectExtension() {
@@ -1228,7 +1629,9 @@ $('#loginform').addEventListener('submit', async e => {
 $('#a-logout').addEventListener('click', async e => {
   e.preventDefault();
   if (!confirm('Log out on this device? You can log back in with your username and password.')) return;
+  await flushDrafts();
   try { await api('/api/auth/logout', { method: 'POST' }); } catch {}
+  try { localStorage.setItem(LOGGED_OUT, '1'); } catch {}
   setToken(''); location.hash = ''; location.reload();
 });
 document.addEventListener('click', async e => {
@@ -1263,12 +1666,6 @@ async function download(path, filename) {
 const today = () => new Date().toISOString().slice(0, 10);
 $('#c-export').addEventListener('click', e => { e.preventDefault(); download('/api/export', `signal-shelf-${today()}.json`); });
 $('#c-export-md').addEventListener('click', e => { e.preventDefault(); download('/api/export?format=md', `signal-shelf-transcripts-${today()}.md`); });
-$('#m-copyt').addEventListener('click', async () => {
-  const t = $('#m-transcript').value;
-  if (!t) return toast('No transcript to copy', true);
-  try { await navigator.clipboard.writeText(`${$('#m-title').value}\n\n${t}`); toast('Transcript copied'); } catch { toast('Copy failed', true); }
-});
-
 // ---------- Import from history ----------
 const IMPORT = { items: [], saved: new Set(), selected: new Set(), shown: [] };
 let importers;
@@ -1489,13 +1886,15 @@ $('#i-save').addEventListener('click', async () => {
   if (!picks.length) return;
   const btn = $('#i-save'); btn.disabled = true;
   const bar = $('#i-progress'); bar.hidden = false;
-  let done = 0, failed = 0;
+  let done = 0, failed = 0, notice = '';
   const saveOne = async i => {
     try {
       if (i.kind === 'podcast') {
-        await savePodcastEpisode(i);
+        const r = await savePodcastEpisode(i);
+        if (r.entry.transcript_status === 'pending') transcribe(r.entry.id);
+        notice ||= r.notice;
       } else {
-        await api('/api/ingest-url', { method: 'POST', body: JSON.stringify({ url: i.url, watched_at: i.watched_at }) });
+        notice ||= (await api('/api/ingest-url', { method: 'POST', body: JSON.stringify({ url: i.url, watched_at: i.watched_at }) })).notice;
       }
       IMPORT.saved.add(i.key); IMPORT.selected.delete(i.key);
     } catch { failed++; }
@@ -1505,7 +1904,7 @@ $('#i-save').addEventListener('click', async () => {
   };
   const queue = [...picks];
   await Promise.all(Array.from({ length: 3 }, async () => { while (queue.length) await saveOne(queue.shift()); }));
-  toast(failed ? `Saved ${picks.length - failed}. ${failed} couldn't be saved; try them again.` : `Saved ${picks.length} to your shelf`, !!failed);
+  toast(failed ? `Saved ${picks.length - failed}. ${failed} couldn't be saved; try them again.` : notice || `Saved ${picks.length} to your shelf`, !!failed);
   btn.disabled = false;
   loadMeta(); loadEntries();
   if (!failed) { closeModal($('#import'), true); return; }
@@ -1629,75 +2028,111 @@ $('#btn-week').addEventListener('click', openWeek);
 $('#w-share').addEventListener('click', () => WEEK.share?.());
 
 // ---------- Profiles, People, Following ----------
-$('#a-viewprofile').addEventListener('click', e => { e.preventDefault(); if (META.user?.handle) location.href = `/u/${META.user.handle}`; });
+$('#a-viewprofile').addEventListener('click', e => { e.preventDefault(); closeModal($('#connect')); if (META.user?.handle) go('profile', { handle: META.user.handle }); });
 $('#profileform').addEventListener('submit', async e => {
   e.preventDefault();
   const patch = META.capabilities?.social ? { display_name: $('#p-name').value, bio: $('#p-bio').value, is_private: !$('#p-public').checked } : {};
   const handle = $('#p-handle').value.trim().replace(/^@/, '').toLowerCase();
   if (handle && handle !== META.user.handle) patch.handle = handle;
   const before = { ...META.user };
-  Object.assign(META.user, patch); toast('Saved');
+  Object.assign(META.user, patch); toast('Saved'); closeModal($('#connect')); fillYou();
   sync('/api/me', { method: 'PUT', body: JSON.stringify(patch) }, () => { META.user = before; $('#p-handle').value = before.handle || ''; loadMeta(); });
 });
 
-let VIEW = 'mine';
-function setView(v) {
-  VIEW = v;
-  document.querySelectorAll('#viewtabs button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
-  const mine = v === 'mine';
-  $('#list').hidden = !mine; $('.filters').hidden = !mine; $('#feed').hidden = mine;
-  if (!mine) loadFeed();
-}
-$('#viewtabs').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) setView(b.dataset.view); });
-
-function feedItem(it) {
-  const thumb = safeUrl(it.thumbnail);
-  const url = safeUrl(it.url);
-  const mine = ITEMS.has(it.id);
+/** One row in Following, picks and profiles. who: a line above the title. */
+function publicRow(it, who = '') {
+  const url = safeUrl(it.url), mine = ITEMS.has(it.id);
   return `<div class="fitem">
-    <div class="thumb">${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<div class="ph">${esc((it.creator || it.title || '?').slice(0, 2).toUpperCase())}</div>`}</div>
+    ${thumbHtml(it)}
     <div>
-      <div class="who"><a href="/u/${esc(it.handle)}">${esc(it.name)}</a> ${it.signal_rating ? `rated it ${esc(LABELS[it.signal_rating].toLowerCase())}` : 'saved'}, ${fmtDate(it.updated_at || it.watched_at)}</div>
+      ${who ? `<div class="who">${who}</div>` : ''}
       <div class="ctitle">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(it.title)}</a>` : esc(it.title)}</div>
       <div class="meta">${esc(it.creator || '')}</div>
       ${it.signal_rating ? `<div class="meter rated">${barsStatic(it.signal_rating)}<span>${LABELS[it.signal_rating]}</span></div>` : ''}
       ${it.key_takeaways?.length ? `<div class="tk">${esc(it.key_takeaways[0])}</div>` : ''}
     </div>
-    ${url ? `<button type="button" class="add ${mine ? 'done' : ''}" data-url="${esc(url)}" ${mine ? 'disabled' : ''}>${mine ? 'On your shelf' : 'Add to my shelf'}</button>` : ''}
+    ${url ? `<button type="button" class="add ${mine ? 'done' : ''}" data-url="${esc(url)}" ${mine ? 'disabled' : ''}>${mine ? 'On your shelf' : 'Add'}</button>` : ''}
   </div>`;
 }
+const rows = list => `<div class="feed">${list.join('')}</div>`;
 
+let PTAB = null;
+const LOOKUP = { seq: 0, timer: null };
+function loadPeople(tab = PTAB || (META.follow?.following ? 'following' : 'discover')) {
+  PTAB = tab;
+  document.querySelectorAll('#ptabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.ptab === tab));
+  $('#p-following').hidden = tab !== 'following'; $('#p-discover').hidden = tab !== 'discover';
+  return tab === 'following' ? loadFeed() : loadDiscover();
+}
+$('#ptabs').addEventListener('click', e => { const b = e.target.closest('[data-ptab]'); if (b) loadPeople(b.dataset.ptab); });
+
+const drawFeed = items => { $('#p-following').innerHTML = items.length
+  ? rows(items.map(it => publicRow(it, `<a href="/u/${esc(it.handle)}">${esc(it.name)}</a> ${it.signal_rating ? 'rated' : 'saved'}, ${fmtDate(it.updated_at || it.watched_at)}`)))
+  : '<div class="empty"><b>Nothing here yet.</b>Follow people to see what they save.</div>'; };
 async function loadFeed() {
-  const box = $('#feed');
   const cached = cacheGet('feed');
-  if (cached) box.innerHTML = renderFeed(cached);
-  else box.innerHTML = '<p class="meta">Loading…</p>';
+  if (cached) drawFeed(cached); else $('#p-following').innerHTML = '<p class="meta">Loading…</p>';
+  try { const items = await api('/api/feed'); cacheSet('feed', items); drawFeed(items); }
+  catch (err) { if (!cached) $('#p-following').innerHTML = `<p class="meta">${esc(err.message)}</p>`; }
+}
+function drawDiscover({ people, picks }) {
+  const list = people.map(p => `<li><a href="/u/${esc(p.handle)}"><span class="avatar">${esc((p.name || p.handle).slice(0, 1).toUpperCase())}</span>
+    <span><b>${esc(p.name)}</b> <span class="meta">@${esc(p.handle)}</span>${p.bio ? `<br><span class="meta">${esc(p.bio)}</span>` : ''}</span><span class="meta n">${p.items} saved</span></a></li>`).join('');
+  $('#p-results').innerHTML = (list ? `<ul class="plist">${list}</ul>` : `<p class="meta" style="margin-bottom:26px">${$('#p-q').value.trim() ? 'No one matches that.' : 'No public shelves yet.'}</p>`)
+    + (picks.length ? `<h3 class="sect">Most must watch</h3>${rows(picks.map(it => publicRow(it, it.must ? `${it.must} must watch` : 'High signal')))}` : '');
+}
+async function loadDiscover() {
+  const q = $('#p-q').value.trim(), seq = ++LOOKUP.seq, cached = q ? null : cacheGet('people');
+  if (cached) drawDiscover(cached); else if (!$('#p-results').innerHTML) $('#p-results').innerHTML = '<p class="meta">Loading…</p>';
   try {
-    const items = await api('/api/feed');
-    cacheSet('feed', items);
-    if (VIEW === 'following') box.innerHTML = renderFeed(items);
-  } catch (err) { if (!cached) box.innerHTML = `<p class="meta">${esc(err.message)}</p>`; }
+    const r = await api('/api/people?q=' + encodeURIComponent(q));
+    if (seq !== LOOKUP.seq) return;
+    if (!q) cacheSet('people', r);
+    drawDiscover(r);
+  } catch (err) { if (seq === LOOKUP.seq && !cached) $('#p-results').innerHTML = `<p class="meta">${esc(err.message)}</p>`; }
 }
-function renderFeed(items) {
-  if (!items.length) return `<div class="empty"><b>Nothing here yet.</b>Follow people to see what they're watching. <a href="/people">Find people</a></div>`;
-  return `<div class="feed">${items.map(feedItem).join('')}</div>`;
+$('#p-q').addEventListener('input', () => { clearTimeout(LOOKUP.timer); LOOKUP.timer = setTimeout(loadDiscover, 200); });
+
+const PROFILE_SOURCE = { video: 'youtube', podcast: 'apple_podcasts', link: 'web' };
+let PROFILE = null; // { handle, name, on }
+async function loadProfile(handle) {
+  const box = $('#v-profile'), top = '<div class="itop"><button type="button" data-back>‹ Back</button></div>';
+  if (PROFILE?.handle !== handle) box.innerHTML = top + '<p class="meta">Loading…</p>';
+  PROFILE = { handle };
+  const path = encodeURIComponent(handle);
+  const [r, f] = await Promise.all([fetch(`/u/${path}/shelf.json`).then(async x => ({ ok: x.ok, ...(await x.json()) })).catch(() => ({ error: 'Could not load this profile.' })),
+    api(`/api/follow/${path}`).catch(() => ({}))]);
+  if (PROFILE?.handle !== handle) return;
+  if (!r.ok) { box.innerHTML = top + `<p class="meta">${esc(f.self ? 'Your profile is private. Turn on Public profile under You.' : r.error || 'Could not load this profile.')}</p>`; return; }
+  Object.assign(PROFILE, { name: r.name, on: !!f.following });
+  box.innerHTML = top + `<div class="phead"><div><h2>${esc(r.name)}</h2><p class="meta">@${esc(r.handle)}, ${r.counts.followers} follower${r.counts.followers === 1 ? '' : 's'}</p>${r.bio ? `<p>${esc(r.bio)}</p>` : ''}</div>
+    <div class="row">${f.self ? '' : '<button type="button" id="pr-follow"></button>'}<button type="button" id="pr-share">Share</button></div></div>`
+    + (r.items.length ? rows(r.items.map(it => publicRow({ ...it, signal_rating: it.rating, source: PROFILE_SOURCE[it.type] }))) : '<p class="meta">Nothing saved yet.</p>');
+  paintFollow();
 }
-$('#feed').addEventListener('click', async e => {
+function paintFollow() { const b = $('#pr-follow'); if (b) { b.textContent = PROFILE.on ? 'Following' : 'Follow'; b.setAttribute('aria-pressed', PROFILE.on); } }
+$('#v-profile').addEventListener('click', e => {
+  if (e.target.id === 'pr-share') shareLink(PROFILE.name, `${location.origin}/u/${PROFILE.handle}`);
+  if (e.target.id !== 'pr-follow') return;
+  const p = PROFILE; p.on = !p.on; paintFollow();
+  sync(`/api/follow/${encodeURIComponent(p.handle)}`, { method: p.on ? 'POST' : 'DELETE' }, () => { p.on = !p.on; if (PROFILE === p) paintFollow(); });
+});
+document.addEventListener('click', async e => {
   const b = e.target.closest('button.add'); if (!b || b.disabled) return;
   b.disabled = true; b.textContent = 'Adding…';
   try {
-    const r = await api('/api/ingest-url', { method: 'POST', body: JSON.stringify({ url: b.dataset.url }) });
-    ITEMS.set(r.entry.id, r.entry);
+    const r = await saveUrl(b.dataset.url);
     b.textContent = 'On your shelf'; b.classList.add('done');
-    loadEntries(); refreshMetaSoon();
-  } catch (err) { b.disabled = false; b.textContent = 'Add to my shelf'; toast(err.message, true); }
+    if (r.notice) toast(r.notice);
+    await loadEntries(); refreshMetaSoon();
+  } catch (err) { b.disabled = false; b.textContent = 'Add'; toast(err.message, true); }
 });
 
 async function followFromLink(handle) {
+  go('profile', { handle });
   try {
     await api(`/api/follow/${encodeURIComponent(handle)}`, { method: 'POST' });
-    toast(`Following @${handle}`);
-    setView('following');
+    toast(`Following @${handle}`); refreshMetaSoon(); loadProfile(handle);
   } catch (err) { toast(err.message, true); }
 }
 
@@ -1714,29 +2149,22 @@ async function handleHash() {
   if (imp) {
     history.replaceState(null, '', location.pathname);
     if (imp === 'likes') return openLikes();
-    openImport(); importSource('yt'); if (error) toast(error, true); return;
+    go('you'); openImport(); importSource('yt'); if (error) toast(error, true); return;
   }
-  if ((login || account) && META.mode === 'cloud') { history.replaceState(null, '', location.pathname); openAccount(!!login); if (error) toast(error, true); return; }
+  if ((login || account) && META.mode === 'cloud') { history.replaceState(null, '', location.pathname); go('you'); openAccount(!!login); if (error) toast(error, true); return; }
   if (follow && META.capabilities?.social) { history.replaceState(null, '', location.pathname); return followFromLink(follow); }
   if (!k && !add && !open && !google) return;
   history.replaceState(null, '', location.pathname);
   if (k && keyFromInput(k) && k !== getToken()) {
     setToken(keyFromInput(k));
-    await Promise.all([loadMeta(), loadEntries()]);
+    DRAFTS.all = {};
+    await Promise.all([loadMeta(), loadEntries(), loadUpNext()]);
+    loadDrafts(); flushDrafts(); loadPending();
     toast('Signed in to your shelf on this device');
   }
   if (google) toast(google === 'login' ? `Logged in as @${META.user?.handle}` : `Account created. Welcome, @${META.user?.handle}!`);
-  if (open) return openItem(open);
-  if (add && (await addAppleLink(add) || await addSpotifyLink(add))) return;
-  if (add) {
-    toast('Saving…');
-    try {
-      const r = await api('/api/ingest-url', { method: 'POST', body: JSON.stringify({ url: add }) });
-      toast(r.message || `Saved "${r.entry.title}"`);
-      await Promise.all([loadMeta(), loadEntries()]);
-      openItem(r.entry.id);
-    } catch (err) { toast(err.message, true); }
-  }
+  if (open) return go('item', { id: open });
+  if (add) return saveLink(add);
 }
 window.addEventListener('hashchange', handleHash);
 
@@ -1749,11 +2177,15 @@ async function start() {
     try { localStorage.setItem(PENDING_ADD, JSON.stringify({ url: add, at: Date.now() })); } catch {}
     history.replaceState(null, '', location.pathname);
   }
+  history.replaceState({ v: 'shelf', d: 0 }, '');
+  document.body.dataset.view = 'shelf';
   const cachedMeta = cacheGet('meta'), cachedEntries = cacheGet('entries');
+  UPNEXT = cacheGet('upnext') || [];
   if (cachedMeta) applyMeta(cachedMeta);
   if (cachedEntries) renderList(cachedEntries, false);
   await ensureAccount();
-  await Promise.all([loadMeta(), loadEntries()]);
+  await Promise.all([loadMeta(), loadEntries(), loadUpNext()]);
+  loadPending(); loadDrafts(); flushDrafts(); loadReader().catch(() => {}); // anything typed that never got sent
   await handleHash();
   let pending = null;
   try { pending = JSON.parse(localStorage.getItem(PENDING_ADD) || 'null'); } catch {}
@@ -1768,7 +2200,7 @@ async function start() {
     location.hash = 'add=' + encodeURIComponent(pending.url); // handled by handleHash via hashchange
     return;
   }
-  if (WELCOME && META.mode === 'cloud') toast('Your shelf is ready. Paste a link or search for a podcast to add your first one.');
+  if (WELCOME && META.mode === 'cloud') toast('Your shelf is ready.');
 }
 start().catch(e => toast(document.querySelector('#list .card') ? 'Could not reach Signal Shelf. Showing the last copy.' : 'Could not reach Signal Shelf. Check your connection and reload.', true));
 </script>

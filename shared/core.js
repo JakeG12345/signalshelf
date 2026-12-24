@@ -164,7 +164,7 @@ const LIST_COLS = `e.id, e.source, e.title, e.creator, e.url, e.thumbnail, e.pub
 
 /** Returns null when the query has text but no searchable words (caller should return []). */
 export function buildEntriesQuery({
-  q = '', source = null, minRating = null, model = null, status = null,
+  q = '', source = null, minRating = null, model = null, status = null, transcriptStatus = null,
   sort = null, limit = 50, offset = 0, userId
 } = {}) {
   const where = [];
@@ -186,6 +186,7 @@ export function buildEntriesQuery({
   if (scoped) { where.push('e.user_id = ?'); params.push(userId); }
   if (source) { where.push('e.source = ?'); params.push(String(source)); }
   if (minRating) { where.push('e.signal_rating >= ?'); params.push(Number(minRating)); }
+  if (transcriptStatus) { where.push('e.transcript_status = ?'); params.push(String(transcriptStatus)); }
   if (status) { where.push('e.status = ?'); params.push(String(status)); }
   if (model) {
     where.push('EXISTS (SELECT 1 FROM json_each(e.monetization_models) WHERE lower(value) = lower(?))');

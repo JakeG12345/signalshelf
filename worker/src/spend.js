@@ -39,6 +39,18 @@ export async function correct(db, userId, kind, units) {
   if (units) for (const b of buckets(userId, kind)) await adjust(db, b, units);
 }
 
+/** True when a person or the site has gone past its allowance (an episode turned out longer than it said). */
+export async function overLimit(db, userId, limits, kind) {
+  const [person, site] = buckets(userId, kind);
+  const row = await db.prepare(`SELECT COALESCE(SUM((bucket = ? AND count > ?) OR (bucket = ? AND count > ?)), 0) AS n
+    FROM rate_limits WHERE bucket IN (?, ?) AND reset_at > ?`)
+    .bind(person, limits.transcripts[kind].personMonth, site, limits.transcripts[kind].siteDay, person, site, nowSec()).first();
+  return row.n > 0;
+}
+
+/** For something reserved more than a day ago: that day's site total is history, so only the person gets it back. */
+export const giveBackPerson = (db, userId, kind, units) => adjust(db, buckets(userId, kind)[0], -units);
+
 /** Hours of audio, rounded up. Unknown length counts as one hour until the real length comes back. */
 export const audioHours = seconds => Math.max(1, Math.ceil((Number(seconds) || 0) / 3600));
 

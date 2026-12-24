@@ -85,6 +85,7 @@ export const CLOUD_SCHEMA_SQL = [
     cache_keys TEXT,
     created_at INTEGER NOT NULL,
     started_at INTEGER,
+    hours INTEGER DEFAULT 0,
     PRIMARY KEY (user_id, entry_id)
   )`,
   `CREATE TABLE IF NOT EXISTS podcast_transcripts (
@@ -103,7 +104,7 @@ export const CLOUD_SCHEMA_SQL = [
 // The schema changes on every fresh Worker start used to run all of this DDL, which made requests fail whenever
 // D1 hiccuped. Now it runs once per schema version: a normal start does one small read of schema_meta.
 // Bump MIGRATIONS when you add a migration below; changes to CLOUD_SCHEMA_SQL bump the tag automatically.
-const MIGRATIONS = 5;
+const MIGRATIONS = 6;
 const SCHEMA_TAG = (() => {
   let h = 5381;
   for (const ch of JSON.stringify(CLOUD_SCHEMA_SQL) + MIGRATIONS) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0;
@@ -175,6 +176,8 @@ async function migrate(db) {
             WHERE source = 'apple_podcasts' AND transcript_status IN ('description', 'pending')`)
         ]);
       }
+      const jobCols = ((await db.prepare('PRAGMA table_info(stt_jobs)').all()).results || []).map(c => c.name);
+      if (!jobCols.includes('hours')) await db.prepare('ALTER TABLE stt_jobs ADD COLUMN hours INTEGER DEFAULT 0').run();
       await db.prepare('DROP TABLE IF EXISTS transcript_jobs').run(); // replaced by stt_jobs
       // Sharing came back as opt-in (Dec 2026): everyone who signed up while shelves were private stays private.
       // Runs once, so people who turn their profile on later are never switched back.
@@ -267,6 +270,7 @@ export function createStore(db, userId) {
         db.prepare('DELETE FROM entries WHERE user_id = ?').bind(userId),
         db.prepare('DELETE FROM user_settings WHERE user_id = ?').bind(userId),
         db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId),
+        db.prepare('DELETE FROM stt_jobs WHERE user_id = ?').bind(userId),
         db.prepare('DELETE FROM follows WHERE follower_id = ? OR followee_id = ?').bind(userId, userId),
         db.prepare('DELETE FROM users WHERE id = ?').bind(userId)
       ]);

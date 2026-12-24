@@ -232,7 +232,7 @@ export function renderPrivacy(origin) {
 <li>One cookie that keeps you signed in on this device. No tracking cookies.</li>
 </ul>
 <h2>What others can see</h2>
-<p>Your shelf is private unless you turn on Public profile in Account. Then your profile shows what you saved, your ratings, tags and takeaways, and you may appear on the People page and home page. Your notes, Claude notes and transcripts are never shown to anyone else. Turn it off any time and your profile disappears.</p>
+<p>Your shelf is private unless you turn on Public profile under You, in the app. Then your profile shows what you saved, your ratings, tags and takeaways, and you may appear on the People page and home page. Your notes, Claude notes and transcripts are never shown to anyone else. Turn it off any time and your profile disappears.</p>
 <h2>Google sign-in</h2>
 <p>If you continue with Google we receive your name, email address and Google account ID. We store the account ID and your name. We do not store your email address.</p>
 <h2>YouTube</h2>
@@ -271,6 +271,6 @@ export function renderTerms(origin) {
 <h2>Limits</h2>
 <p>There are limits on saves and items to keep the service running. We may remove accounts that abuse it. The service is provided as is, without warranties, and we are not liable for lost data, so download a copy from Account if it matters to you.</p>
 <h2>Changes</h2>
-<p>We may update these terms. If you keep using Signal Shelf after a change, the new terms apply. You can delete your shelf any time in Account.</p>
+<p>We may update these terms. If you keep using Signal Shelf after a change, the new terms apply. You can delete your shelf any time under You, in the app.</p>
 </main></body></html>`;
 }

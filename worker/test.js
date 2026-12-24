@@ -392,7 +392,7 @@ try {
         if (req.method !== 'POST' || req.headers.authorization !== 'Token dg-test' || !audio) return send({ err_msg: 'bad request' }, 400);
         dgCalls.push({ audio, model: u.searchParams.get('model') });
         if (audio.includes('broken')) return send({ err_code: 'REMOTE_CONTENT_ERROR', err_msg: 'could not download the audio' }, 400);
-        return send({ results: { channels: [{ alternatives: [{ transcript: 'flat', paragraphs: { transcript: '\nWelcome back to the show. Today we talk about laundromats and why they print cash.\n\nFirst, the numbers.' } }] }] } });
+        return send({ metadata: { duration: audio.includes('long') ? 30 * 3600 : 60 }, results: { channels: [{ alternatives: [{ transcript: 'flat', paragraphs: { transcript: '\nWelcome back to the show. Today we talk about laundromats and why they print cash.\n\nFirst, the numbers.' } }] }] } });
       }
       if (u.pathname.startsWith('/episode/')) {
         res.writeHead(200, { 'Content-Type': 'text/html' });
@@ -647,6 +647,25 @@ try {
       const over = (await save(3, 6)).body;
       assert.equal(over.ok, true); assert.equal(over.entry.transcript_status, 'missing');
       assert.equal(over.notice, 'Saved. You have used your transcripts for this month.');
+      assert.deepEqual((await g('/api/entries?transcript=pending', { headers: as(k) })).body.map(e => e.id), ['pod_apple_962']);
+      // Deleting one that never ran frees its hours
+      await g('/api/entries/pod_apple_962', { method: 'DELETE', headers: as(k) });
+      assert.equal((await save(4, 6)).body.entry.transcript_status, 'pending');
+    });
+    await t('podcast hours: a changed or false length cannot refund or dodge the allowance', async () => {
+      const k = (await g('/api/auth/anon', { method: 'POST', headers: ip(97) })).body.key;
+      const save = (n, hours, audio = 'ok') => g('/api/ingest', { method: 'POST', headers: as(k), body: JSON.stringify({ id: `pod_apple_97${n}`, source: 'apple_podcasts', title: 'Odd one', creator: 'Show', duration_sec: hours * 3600, enclosure_url: `https://cdn.example/${audio}97${n}.mp3` }) });
+      const run = n => g(`/api/transcribe/pod_apple_97${n}`, { method: 'POST', headers: as(k) });
+      // Reserve 4 hours, then claim it was 1000 before it fails: only 4 come back
+      await save(1, 5); await save(2, 1, 'broken'); await save(2, 1000, 'broken');
+      assert.equal((await run(2)).status, 502);
+      assert.equal((await save(3, 6)).body.entry.transcript_status, 'missing', 'the 5 hours are still held');
+      // Says 1 hour, turns out to be 30: anything still waiting is dropped, not paid for
+      await save(4, 1, 'long');
+      assert.equal((await run(4)).body.status, 'ok');
+      const paid = dgCalls.length;
+      const next = (await run(1)).body;
+      assert.equal(next.status, 'none'); assert.equal(next.entry.transcript_status, 'missing'); assert.equal(dgCalls.length, paid);
     });
     await t('Spotify episode links: names read from the episode page for matching', async () => {
       const k = (await g('/api/auth/anon', { method: 'POST', headers: ip(95) })).body.key;
